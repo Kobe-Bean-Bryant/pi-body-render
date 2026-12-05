@@ -52,7 +52,7 @@ Use `/body-render status` for actual attachment, `/body-render config` for value
 
 The entry registers UI lifecycle handlers and one UI command, **no context sanitizer, model tool, prompt or skill**. Display data and copy targets are separate from messages. In the tested **macOS arm64 / Pi 1.8.0** synthetic fixtures, with and without the tested companion set, the parsed loopback provider requests with the fork (**C**) equalled those with **no body plugin** (**A**), including marked inputs and tested clipboard round trips. This is not a guarantee about every provider, terminal, plugin combination or future Pi version. See the [isolation protocol](docs/model-isolation.md) and [compatibility checks](docs/compatibility-and-release.md).
 
-A macOS fullscreen visual review passed the reported checks. Windows hardware and complete physical clipboard/image coverage are not signed off. For the scope of package verification, see the [release gate](docs/p6-deployment.md). This personal open-source project does not promise support for every platform or Pi version.
+A macOS fullscreen visual review passed the reported checks. Windows hardware and complete physical clipboard/image coverage are not signed off. For the scope of package verification, see the [release gate](docs/p6-deployment.md). This personal open-source project does not promise support for every platform or Pi version. Future pilot development follows the [public maintenance policy](docs/maintenance.md).
 
 ## License and attribution
 
