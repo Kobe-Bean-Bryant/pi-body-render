@@ -8,8 +8,8 @@ The Git baseline is the upstream [v0.6.0 commit](https://github.com/JeffeyChou/p
 | Ownership / UI | On Pi 1.8.0, native-only, upstream, fork, competing registration order, duplicate fork and displaced wrapper cases were checked. Unsupported capabilities yield to native text; regular mode is not assumed to have fullscreen selection support. Tests also exercised configuration precedence, reload, resizing and cached layouts. |
 | Model isolation | Synthetic history and localhost mock provider only. The recorded RPC and fullscreen PTY matrix had 48 candidate-comparison requests over two tool environments. C must equal A for the **entire parsed request**; the original B remains a positive control on specifically marked input. No real provider or account tested. [Protocol](model-isolation.md). |
 | Visual pilot | The reported macOS checks covered attachment of one fork, theme and preference sources, line numbers, logical row rules, math and host-transformed colored Mermaid with fork fallback off. A protocol capability is not proof of correct image placement everywhere. The manual review was a local-path install, not a hosted Git test. [Repeatable lab](p5-visual.md). |
-| Distribution | Real Pi managed checkout, but local Git transport and a frozen loopback registry. See the [P6 gate](p6-deployment.md). This does not establish public HTTPS installability. |
-| Pending | Public-history clearance and anonymous hosted install/update; Windows hardware and remaining real system clipboard/image interactions; stable and multi-device rollout. |
+| Distribution | The local gate uses a real Pi checkout, a local Git transport and a frozen rollback registry. The separate [hosted gate](p6-deployment.md) requires an anonymous GitHub install and two observed remote SHAs; a local pass cannot substitute for it. Keep evidence scoped to the revision that was tested. |
+| Not a stable release | Windows hardware and remaining real system clipboard/image interactions still require independent acceptance. Publishing a pilot ref does not activate it on any device or authorize a shared rollout. |
 
 ## Repeat the baseline on macOS
 
