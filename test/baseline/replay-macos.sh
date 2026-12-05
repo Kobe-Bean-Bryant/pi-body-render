@@ -96,6 +96,12 @@ if [[ -n ${P0_CANDIDATE_REF:-} ]]; then
   gate=0
   step wire-C lab_run "$loop_policy" "${wire_c[@]}" || gate=1
   if [[ -d $lab/peers ]]; then step wire-C-peers lab_run "$loop_policy" "${wire_c[@]}" "${extra[@]}" || gate=1; fi
+  if [[ -f $lab/fork-dev/test/isolation/turn-pty.py ]]; then
+    # Real macOS pasteboard is denied. PTY captures OSC52 and an isolated pbcopy stub.
+    clip='(deny file-read* (regex #"darwin-platform[.]node$"))(deny process-exec (literal "/usr/bin/pbcopy") (literal "/usr/bin/pbpaste"))(deny mach-lookup (global-name "com.apple.pasteboard.1") (global-name "com.apple.pbs"))'
+    step tui-wire lab_run "$loop_policy$clip" "${wire_c[@]}" --tui || gate=1
+    if [[ -d $lab/peers ]]; then step tui-wire-peers lab_run "$loop_policy$clip" "${wire_c[@]}" --tui "${extra[@]}" || gate=1; fi
+  fi
   if [[ $gate != 0 ]]; then echo "Release gate FAILED: see wire-C*.log; not a pure-display release" >&2; exit 1; fi
 fi
 # Only our mktemp children; on failure keep them for diagnosis. Raw results stay outside Git.

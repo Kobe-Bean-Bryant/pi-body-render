@@ -1,4 +1,4 @@
-/** Pi-only entry. The inherited context sanitizer remains until the P5 isolation gate. */
+/** Pi-only display entry. No message/context/provider hooks. */
 import { readFileSync, realpathSync } from "node:fs";
 import { isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -17,7 +17,6 @@ import { clearFormulaCache, createMathRenderer } from "./formula.ts";
 import { mermaidEngine } from "./mermaid.ts";
 import { cacheStats, clearBlockCache, RichMarkdown } from "./rich-markdown.ts";
 import { setHostDirectory } from "./runtime.ts";
-import { sanitizeMessages } from "./sanitize.ts";
 
 const entry = fileURLToPath(import.meta.url);
 const version = (() => {
@@ -108,7 +107,9 @@ export default function bodyRender(pi: ExtensionAPI): void {
 			}))) return;
 			setHostDirectory(Host.getAgentDir?.());
 			configureTextFonts();
-			visuals.start(tui, () => body.attached());
+			// Regular terminals own selection: no reliable mapping from copied image cells to source.
+			if (tui.mode === "fullscreen") visuals.start(tui, () => body.attached());
+			else visuals.note = "terminal-owned selection; Unicode";
 			setRenderRequester(() => tui?.requestRender());
 			const activeSession = session;
 			void loadMathJax().then(ok => { if (ok && session === activeSession && body.attached()) refresh(); }).catch(() => {});
@@ -136,7 +137,7 @@ export default function bodyRender(pi: ExtensionAPI): void {
 			`lines: ${state.lineNumbers} | math: ${state.math} (MathJax ${mathjaxReady() ? "ready" : "Not verified"}) | mermaid: ${state.mermaid}`,
 			`mermaid fallback: ${mermaidEngine().state} (per-block native engine Not verified)`,
 			`block cache: ${cacheStats.hits} hits / ${cacheStats.misses} misses`,
-			"context sanitizer: inherited (model isolation NOT passed)",
+			"context sanitizer: not registered (display-only entry; see model-isolation.md for tested scope)",
 		].join("\n");
 	}
 	pi.on("session_start", (_event, ctx) => {
@@ -145,12 +146,6 @@ export default function bodyRender(pi: ExtensionAPI): void {
 	});
 	pi.on("session_shutdown", () => {
 		session = undefined; body.stop("session shutdown"); tui = undefined; ui = undefined; styleCache = undefined;
-	});
-	// Unchanged request semantics, including non-interactive modes and /body-render off.
-	pi.on("context", event => {
-		if (!Array.isArray(event?.messages)) return undefined;
-		const result = sanitizeMessages(event.messages);
-		return result ? { messages: result.messages } : undefined;
 	});
 
 	pi.registerCommand("body-render", {

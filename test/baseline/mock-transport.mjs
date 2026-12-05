@@ -4,7 +4,7 @@ import { model, reply } from "./fixtures.mjs";
 
 // Socket-level observer, not an extension/request hook. It neither logs headers
 // nor forwards traffic. Only a closed historical tool call exists in the seed.
-export async function mockTransport() {
+export async function mockTransport(stream = async (_index, delta) => delta(reply)) {
   const requests = [];
   const server = http.createServer(async (req, res) => {
     try {
@@ -23,11 +23,11 @@ export async function mockTransport() {
       send({ type: "message_start", message: { id: "msg_fixture", type: "message", role: "assistant",
         model, content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 10, output_tokens: 0 } } });
       send({ type: "content_block_start", index: 0, content_block: { type: "text", text: "" } });
-      send({ type: "content_block_delta", index: 0, delta: { type: "text_delta", text: reply } });
+      await stream(requests.length - 1, text => send({ type: "content_block_delta", index: 0, delta: { type: "text_delta", text } }));
       send({ type: "content_block_stop", index: 0 });
       send({ type: "message_delta", delta: { stop_reason: "end_turn", stop_sequence: null }, usage: { output_tokens: 2 } });
       send({ type: "message_stop" }); res.end();
-    } catch { res.writeHead(400).end(); }
+    } catch { if (!res.headersSent) res.writeHead(400); res.end(); }
   });
   server.listen(0, "127.0.0.1"); await once(server, "listening");
   return { baseUrl: "http://127.0.0.1:" + server.address().port, requests,

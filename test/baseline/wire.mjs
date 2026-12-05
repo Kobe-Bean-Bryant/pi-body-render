@@ -1,6 +1,7 @@
 // Standalone lab; NOT a Pi extension. See docs/model-isolation.md.
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { spawn, execFile } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -11,8 +12,8 @@ import { fixture, model, provider, reply, sample, scrubbedSlots, value } from '.
 import { mockTransport } from './mock-transport.mjs';
 import { snapshotThemeName } from './peer-theme.mjs';
 
-const { values: argv } = parseArgs({ options: Object.fromEntries(
-  ['pi', 'upstream', 'candidate', 'peers', 'visual'].map(k => [k, { type: 'string' }])) });
+const { values: argv } = parseArgs({ options: { tui: { type: 'boolean' }, ...Object.fromEntries(
+  ['pi', 'upstream', 'candidate', 'peers', 'visual'].map(k => [k, { type: 'string' }])) } });
 assert(argv.pi && argv.upstream, 'Required: --pi <Pi executable> --upstream <pristine v0.6.0 package dir>');
 const pi = realpathSync(resolve(argv.pi));
 const read = p => readFileSync(p, 'utf8');
@@ -64,6 +65,7 @@ function prepare(url, fixture) {
     copyFileSync(join(argv.visual, 'zentui.json'), join(agent, 'zentui.json'));
     writeFileSync(join(agent, 'themes', prefs.theme+'.json'), themeBytes);
   }
+  if (argv.tui) prefs.packages = [...peers, fileURLToPath(new URL('../isolation/screen-witness.ts', import.meta.url))];
   json(join(agent, 'settings.json'), prefs);
   json(join(agent, 'models.json'), { providers: { [provider]: { baseUrl: url, api: 'anthropic-messages',
     apiKey: 'local-fixture-only', models: [{ id: model, name: 'Offline fixture', reasoning: true,
@@ -126,6 +128,10 @@ async function runPi(group, entry, f) {
     try { const code = await exit; if (completed) assert.equal(code, 0, 'Pi shutdown failed'); }
     finally { clearTimeout(kill); rl.close(); }
   }
+  return journalFor(f, [[f.prompt, reply]]);
+}
+
+function journalFor(f, turns) {
   const file = read(session); assert(file.startsWith(f.seed), 'synthetic session history rewritten');
   const appended = file.slice(f.seed.length).trim().split('\n').filter(Boolean).map(line => JSON.parse(line));
   let parent = JSON.parse(f.seed.trimEnd().split('\n').at(-1)).id;
@@ -135,8 +141,10 @@ async function runPi(group, entry, f) {
     seen.add(e.id); parent = e.id;
   }
   const persisted = appended.filter(e => e.type === 'message').map(e => e.message);
-  assert.deepEqual(persisted.map(m => m.role), ['system', 'user', 'assistant']);
-  assert.equal(persisted[1].content[0].text, f.prompt); assert.equal(persisted[2].content[0].text, reply);
+  assert.deepEqual(persisted.map(m => m.role), ['system', ...turns.flatMap(() => ['user', 'assistant'])]);
+  turns.forEach(([prompt, answer], i) => {
+    assert.equal(persisted[1 + i * 2].content[0].text, prompt); assert.equal(persisted[2 + i * 2].content[0].text, answer);
+  });
   // Entry IDs/timestamps are allocated independently by Pi in each process.
   return appended.map(({ id, parentId, timestamp, ...entry }) => {
     if (!entry.message) return entry;
@@ -171,23 +179,59 @@ function compare(got, want, msg) {
     }; throw new Error(msg + ': first difference at ' + diff(got, want, '$'));
   }
 }
+const code = 'const wire_copy = 17;', formula = '$\\sqrt{73}$';
+const livePrefix = ['### WIRE_STREAM_STEP', '', '```ts', code, '```', '', 'WIRE_MATH ' + formula + ' MATH_DONE',
+  '', 'WIRE_REF `' + formula + '` REF_DONE'].join('\n');
+const liveTail = '\n\nWIRE_STREAM_DONE';
+const pasted = code + ' | ' + formula;
+async function tuiStream(index, delta) {
+  if (index % 2) { delta(reply); return; }
+  delta(livePrefix);
+  // Hold the final SSE delta until the actual PTY observed the first rendered chunk.
+  const deadline = Date.now() + 12000;
+  while (!existsSync(join(agent, 'wire-stream-ack'))) {
+    if (Date.now() > deadline) throw new Error('no streaming frame acknowledged');
+    await new Promise(done => setTimeout(done, 25));
+  }
+  delta(liveTail);
+}
+async function runTui(group, entry, f) {
+  await new Promise((done, fail) => execFile('python3', ['-Bu', fileURLToPath(new URL('../isolation/turn-pty.py', import.meta.url)),
+    pi, agent, session, group, entry ?? '', f.prompt, code, formula, String(peers.length)],
+  { cwd: work, env: { ...cleanEnv(), BODY_WIRE_IMAGE_MODE: f.prompt === value('current', true) ? 'placeholder' : 'direct' }, timeout: 75000 }, (err, out, diagnostics) => {
+    if (err) fail(new Error('isolated TUI driver: ' + diagnostics.slice(-1600))); else { process.stdout.write(out); done(); }
+  }));
+  const journal = journalFor(f, [[f.prompt, livePrefix + liveTail], [pasted, reply]]);
+  const hashes = read(session).trimEnd().split('\n').map(line => JSON.parse(line)).filter(e => e.type === 'message')
+    .map(e => createHash('sha256').update(JSON.stringify(e.message)).digest('hex'));
+  const proofs = read(join(agent, 'wire-memory')).trimEnd().split('\n').map(line => JSON.parse(line));
+  assert.deepEqual(proofs.map(p => p.phase), ['startup', 'settled', 'reload', 'settled']);
+  assert.deepEqual(proofs.map(p => p.hashes.length), [f.messages.length, hashes.length - 2, hashes.length - 2, hashes.length]);
+  for (const proof of proofs) assert.deepEqual(proof.hashes, hashes.slice(0, proof.hashes.length), 'live history differs from stored source');
+  return journal;
+}
 let mock;
 try {
-  mock = await mockTransport(); const controls = new Map(), journals = new Map(), upstream = new Map();
+  mock = await mockTransport(argv.tui ? tuiStream : undefined); const controls = new Map(), journals = new Map(), upstream = new Map();
   for (const [group, entry] of groups) for (const dirty of [false, true]) {
     const f = fixture(work, dirty); prepare(mock.baseUrl, f); const before = mock.requests.length;
-    const journal = await runPi(group, entry, f);
+    const journal = await (argv.tui ? runTui : runPi)(group, entry, f);
     if (group === 'A') journals.set(dirty, journal); else compare(journal, journals.get(dirty), `${group} synthetic journal`);
-    assert.equal(mock.requests.length, before + 1, 'expected exactly one loopback request');
-    const body = mock.requests[before], wire = JSON.stringify(body);
-    assert(body.tools?.length && body.system && body.model === model, 'incomplete provider payload');
-    assert(wire.includes(JSON.stringify(sample).slice(1, -1)), 'ordinary Markdown not transported');
-    for (const key of ['toolArgs', 'toolResult']) assert(wire.includes(JSON.stringify(value(key, dirty)).slice(1, -1)), key + ' changed');
-    if (group === 'B') upstream.set(dirty, body);
-    if (group === 'C') console.log(`OBSERVE C ${dirty ? 'artifacts' : 'ordinary'}: full JSON equals B=${isDeepStrictEqual(body, upstream.get(dirty))}; journal equals A; strict gate below compares C to A`);
-    if (group === 'A') controls.set(dirty, body);
-    else compare(body, group === 'B' && dirty ? expectedB(controls.get(dirty)) : controls.get(dirty), `${group} wire oracle`);
-    console.log(`PASS ${group} ${dirty ? 'artifacts' : 'ordinary'}: raw + persisted history intact, 1 loopback payload, ${body.tools.length} tools`);
+    const turns = argv.tui ? 2 : 1;
+    assert.equal(mock.requests.length, before + turns, 'exactly one loopback request per turn');
+    for (let turn = 0; turn < turns; turn++) {
+      const key = String(dirty) + ':' + turn;
+      const body = mock.requests[before + turn], wire = JSON.stringify(body);
+      if (turn === 1) assert(wire.includes(JSON.stringify(pasted)) && wire.includes(JSON.stringify(livePrefix + liveTail)), 'copy/paste or streamed original lost');
+      assert(body.tools?.length && body.system && body.model === model, 'incomplete provider payload');
+      assert(wire.includes(JSON.stringify(sample).slice(1, -1)), 'ordinary Markdown not transported');
+      for (const key of ['toolArgs', 'toolResult']) assert(wire.includes(JSON.stringify(value(key, dirty)).slice(1, -1)), key + ' changed');
+      if (group === 'B') upstream.set(key, body);
+      if (group === 'C') console.log(`OBSERVE C ${dirty ? 'artifacts' : 'ordinary'}: full JSON equals B=${isDeepStrictEqual(body, upstream.get(key))}; journal equals A; strict gate below compares C to A`);
+      if (group === 'A') controls.set(key, body);
+      else compare(body, group === 'B' && dirty ? expectedB(controls.get(key)) : controls.get(key), `${group} wire oracle`);
+      console.log(`PASS ${group} ${dirty ? 'artifacts' : 'ordinary'}: raw + persisted history intact, loopback payload ${turn + 1}/${turns}, ${body.tools.length} tools`);
+    }
   }
   if (!argv.candidate) console.log('C NOT RUN: no candidate supplied');
 } finally {

@@ -6,7 +6,7 @@ Pi 交互界面的**助手普通正文**渲染项目，基于 [pi-better-render]
 
 - 隔离 TUI：`/body-render doctor` 查看宿主、来源和所有权；`status` 同样可读，`on/off` 申请/释放正文适配。保留 `lines`、`mermaid`、`math:streaming|final|off`、`clear-cache`。行号仍默认关闭；开关不写持久文件。
 - 发现原版、重复声明、陌生包装或缺少预期的正文槽位时让位。见 [实际探测与退化](docs/architecture.md)。
-- **模型发布门槛未过。** 原版 context 清洗语义未删：合成普通请求 C=A，带图像标记时 C=B≠A。关闭界面美化也不等于取消该钩子。
+- **P0.5：不再注册 Context Hook。** macOS Pi 1.8.0 的合成 RPC 及实际全屏 PTY / loopback 请求中，普通与带图像标记的 C 均等于 A；保留原版 B 作为阳性对照。这不是所有终端/Provider 的保证。
 
 | 想了解什么 | 权威位置 |
 |---|---|

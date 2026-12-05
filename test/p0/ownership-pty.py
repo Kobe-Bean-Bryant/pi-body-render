@@ -59,7 +59,7 @@ class Screen:
     def doctor(self, needle, command='body-render'):
         off = len(self.buffer)
         self.send('/' + command + ' doctor')
-        self.wait(lambda: needle in self.plain(off) and 'context sanitizer: inherited' in self.plain(off), needle)
+        self.wait(lambda: needle in self.plain(off) and 'context sanitizer: not registered' in self.plain(off), needle)
         return self.plain(off)
 
 

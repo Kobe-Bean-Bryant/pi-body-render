@@ -11,9 +11,16 @@ type Ctor = new (...args: any[]) => Instance;
 type MarkdownCtor = { prototype: object };
 export type Factory = (text: string, pad: number, streaming: boolean, transform: MarkdownTransform) => Child;
 
-function textParts(message: any): string[] {
-	return message?.role === "assistant" && Array.isArray(message.content)
-		? message.content.filter((p: any) => p?.type === "text" && typeof p.text === "string").map((p: any) => p.text.trim()).filter(Boolean) : [];
+/** Project immutable primitives out of the message; never hand content blocks to a renderer. */
+function textParts(message: { readonly role?: unknown; readonly content?: readonly {
+	readonly type?: unknown; readonly text?: unknown;
+}[] } | undefined): string[] {
+	if (message?.role !== "assistant" || !Array.isArray(message.content)) return [];
+	const parts: string[] = [];
+	for (const p of message.content) {
+		if (p?.type === "text" && typeof p.text === "string" && p.text.trim()) parts.push(p.text.trim());
+	}
+	return parts;
 }
 
 function targets(component: Instance, parts: string[], md: MarkdownCtor) {

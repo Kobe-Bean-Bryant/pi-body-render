@@ -40,6 +40,7 @@ function fixture() {
 test("claims only direct assistant text slots, preserves exact transform, calls predecessor once", () => {
 	const { Host, adapter } = fixture(), a = adapter(); assert(a.attach(rich));
 	const m = { role: "assistant", content: [{ type: "thinking", text: "thought" }, { type: "text", text: " code " }] };
+	m.content.forEach(Object.freeze); Object.freeze(m.content); Object.freeze(m);
 	const before = structuredClone(m), host = new Host(m); host.updateContent(m, true);
 	assert.equal(host.calls, 2);
 	assert.deepEqual(host.contentContainer.children.map(c => c.render(45)[0]), ["native 45:thought", "rich true 45:code", "native 45:not a host text slot"]);

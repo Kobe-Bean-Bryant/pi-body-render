@@ -6,4 +6,6 @@ Platform-specific observations are not universal compatibility promises.
 
 **P0** — Independent Pi entry, command, cache and reversible UI leases. Original/duplicate/unknown owners must be left alone. Ordinary requests matched A, but marked inputs exposed the inherited context sanitizer. This stage did not pass C=A.
 
+**P0.5** — Remove the product context hook, keep the upstream positive control in tests. Compare complete parsed requests, synthetic history and code/formula clipboard round trips; no cleaning on the request or paste path.
+
 See the architecture, configuration and model-isolation documents for the contracts and gates.

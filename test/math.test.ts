@@ -8,7 +8,7 @@ import { createMathRenderer } from "../src/pi/formula.ts";
 import { deleteImages, installFrameHook, placeholderRows, prepareFrame, registerImage, setKittyWriter, transmitSequence } from "../src/pi/kitty.ts";
 import { formulaSvg, loadMathJaxSync, MathError, mathjaxPackages, rasterize, resolveTexPackages } from "../src/core/math/mathjax.ts";
 import { renderMarkdown } from "../src/pi/rich-markdown.ts";
-import { containsRenderArtifacts, sanitizeMessages, stripRenderArtifacts } from "../src/pi/sanitize.ts";
+import { containsRenderArtifacts, sanitizeMessages, stripRenderArtifacts } from "./baseline/upstream-sanitize.ts";
 import { plainStyle } from "../src/core/style.ts";
 import { state } from "../src/core/state.ts";
 
