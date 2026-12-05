@@ -60,10 +60,10 @@ function prepare(url, fixture) {
   const prefs = { packages: peers, defaultTools: ['+codemode'], hideThinkingBlock: true,
     defaultProjectTrust: 'never', retry: { enabled: false }, cacheWarming: 'off' };
   if (argv.visual) {
-    const themeBytes=readFileSync(join(argv.visual, 'theme.json'));
-    prefs.theme = snapshotThemeName(themeBytes);
+    const bytes=readFileSync(join(argv.visual, 'theme.json'));
+    prefs.theme = snapshotThemeName(bytes);
     copyFileSync(join(argv.visual, 'zentui.json'), join(agent, 'zentui.json'));
-    writeFileSync(join(agent, 'themes', prefs.theme+'.json'), themeBytes);
+    writeFileSync(join(agent, 'themes', prefs.theme+'.json'), bytes);
   }
   if (argv.tui) prefs.packages = [...peers, fileURLToPath(new URL('../isolation/screen-witness.ts', import.meta.url))];
   json(join(agent, 'settings.json'), prefs);

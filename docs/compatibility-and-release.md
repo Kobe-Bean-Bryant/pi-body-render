@@ -1,21 +1,27 @@
-# Compatibility ledger
+# Compatibility and release gates
 
-Platform-specific observations are not universal compatibility promises.
+The Git baseline is the upstream [v0.6.0 commit](https://github.com/JeffeyChou/pi-better-render/tree/5b8096edab688669522cf0000df0518d944a4823). Keep upstream history, attribution, vendor notices and legacy modules. A baseline SHA or a dev/test lock is not a production version policy. The pilot follows a branch.
 
-**Baseline** — Upstream v0.6.0: preserve the MIT history and vendor notices. Compare no body extension (A) with the original (B) using synthetic messages and a loopback mock. Never use production profiles.
+| Gate | Evidence and scope |
+|---|---|
+| Build / packaging | Upstream render tests 97, fork render tests 108, retained installer 11 per tree, ownership/surface guards 14, config 10 including independent schema validation in the peer setup. Typecheck, build, pack, clean tarball, production native PNG and benchmark checked on macOS arm64. The legacy installer tests do not install this fork into a user's Pi. |
+| Ownership / UI | On Pi 1.8.0, native-only, upstream, fork, competing registration order, duplicate fork and displaced wrapper cases were checked. Unsupported capabilities yield to native text; regular mode is not assumed to have fullscreen selection support. Tests also exercised configuration precedence, reload, resizing and cached layouts. |
+| Model isolation | Synthetic history and localhost mock provider only. The recorded RPC and fullscreen PTY matrix had 48 candidate-comparison requests over two tool environments. C must equal A for the **entire parsed request**; the original B remains a positive control on specifically marked input. No real provider or account tested. [Protocol](model-isolation.md). |
+| Visual pilot | The reported macOS checks covered attachment of one fork, theme and preference sources, line numbers, logical row rules, math and host-transformed colored Mermaid with fork fallback off. A protocol capability is not proof of correct image placement everywhere. The manual review was a local-path install, not a hosted Git test. [Repeatable lab](p5-visual.md). |
+| Distribution | Real Pi managed checkout, but local Git transport and a frozen loopback registry. See the [P6 gate](p6-deployment.md). This does not establish public HTTPS installability. |
+| Pending | Public-history clearance and anonymous hosted install/update; Windows hardware and remaining real system clipboard/image interactions; stable and multi-device rollout. |
 
-**P0** — Independent Pi entry, command, cache and reversible UI leases. Original/duplicate/unknown owners must be left alone. Ordinary requests matched A, but marked inputs exposed the inherited context sanitizer. This stage did not pass C=A.
+## Repeat the baseline on macOS
 
-**P0.5** — Remove the product context hook, keep the upstream positive control in tests. Compare complete parsed requests, synthetic history and code/formula clipboard round trips; no cleaning on the request or paste path.
+Requires Git, mise with the Pi CLI, Node/npm, Python 3 and macOS seatbelt. Run from the development checkout:
 
-**P1** — Schema v1: packaged defaults, shared, local and temporary display settings. File updates are transactional and read-only. Verify reload, reset, source attribution, invalid config and code-button integrity.
+```sh
+BODY_CANDIDATE_REF=HEAD BASELINE_PUBLIC_CACHE="$CACHE" \
+  bash test/baseline/replay-macos.sh --peer-snapshot "$SNAPSHOT"
+```
 
-**P2** — Grid rules only between logical data rows; semantic roles and horizontal padding without changing Markdown, the column algorithm or narrow cards. Compare identical fixtures at multiple widths.
+`CACHE` is a previous disposable lab's **public npm artifact cache**, not a personal npm directory. Without it, preparing cold dependencies can require public registry access. `SNAPSHOT` is a separately supplied, reviewed directory with four ordinary files: a public-registry peer `package.json` and v3 `package-lock.json`, `zentui.json` and `theme.json`. Never supply an agent directory. The test theme has its own portable `name`; no personal theme, config, credentials, logs or session data are distributed. Omitting the snapshot tests only the core environment, and is not a four-companion pass.
 
-**P3** — Native Mermaid first. Observe actual transform/fallback/source boundaries, respect off/final/streaming and disable optional network backends offline. Do not infer a specific host engine.
+The driver exports committed Git trees to scratch directories. Runtime suites are network-denied, except for the explicit loopback transport in the model tests. Evidence stays in the reported scratch directory. A missing dependency, absent renderer command or unknown source is not a passing compatibility test. In particular, verify the actual checkout SHA: an offline Pi update can exit successfully without moving it.
 
-**P4** — Diagnostics separate an attached lease, an observed render and unknown ownership. Record effective preferences and their provenance. Typecheck, package/production PNG and the isolated RPC/fullscreen regression gates passed on macOS arm64 / Pi 1.8.0.
-
-**P5** — Fixed synthetic Markdown for native/fork visual comparison and real SSE over loopback. The reported macOS pilot checks covered single ownership, theme, line numbers, row rules, math and host-transformed colored Mermaid. Physical clipboard cases and Windows remain separate.
-
-See the architecture, configuration and model-isolation documents for the contracts and gates.
+Upstream or host upgrades require repeating the old control and the new candidate, checking licenses and capability probes, and separately recording actual platform results. Do not convert a macOS PTY result into a Windows or physical-display claim.

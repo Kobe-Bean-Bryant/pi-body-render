@@ -1,15 +1,24 @@
 name: CI
 
+# No automatic runs on pilot pushes, tags or PRs. No publishing job.
 on:
-  push:
-    branches: [main]
-  pull_request:
+  workflow_dispatch:
+    inputs:
+      legacy_claude:
+        description: "Also run the inherited Claude CLI integration in a disposable runner"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
 
 jobs:
   core-and-pi:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -27,9 +36,12 @@ jobs:
       - run: npm run test:installer
 
   claude-plugin:
+    if: inputs.legacy_claude
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22

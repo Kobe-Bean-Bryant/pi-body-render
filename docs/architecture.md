@@ -40,7 +40,7 @@ Pi v1.8.0 的公开 `registerMarkdownTransformer` 可用 `messageTypes: ["assist
 ## 三方分工
 
 - **插件仓**：产品默认值、Schema、渲染代码、上游记录、测试、发布与开发规范。
-- **Configuration management**: package declarations, private preferences and device rollout belong outside the plugin repository.
+- **用户的配置管理**：负责 Git 包来源、个人 JSON、主题及同伴偏好；设备部署清单和具体职责矩阵不随开源插件分发。
 - **机器**：独立开发 checkout 与 Pi 管的安装 checkout 分开。依赖、可选图像后端、运行时缓存、认证与会话留在本机，不同步。
 
 Zentui 的外观、各工具的执行与结果、用户消息、Thinking、Footer/Working、编辑器与预览窗口都是非目标。FFF、Web Access、Codemode 和 Markdown Preview 不是本插件的下层渲染后端。基线不修改任何同伴插件。
