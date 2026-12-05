@@ -2,3 +2,21 @@ node_modules/
 *.log
 .DS_Store
 scripts/
+
+# Local Pi state and isolated test artifacts — use a disposable directory outside this checkout.
+.pi/
+.npm/
+.cache/
+__pycache__/
+coverage/
+sessions/
+.env
+.env.*
+.npmrc
+auth.json
+mcp-auth.json
+settings.local.json
+body-render.local.json
+hosts.yml
+*.pem
+*.key
