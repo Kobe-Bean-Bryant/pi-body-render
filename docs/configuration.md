@@ -44,9 +44,15 @@ agent-dir 来自 Pi 的 `getAgentDir()`，默认 `~/.pi/agent`（Windows 为 `%U
 | `table.colors.headerText` | `"mdHeading" / "accent" / "text"` | `"mdHeading"` |
 | `table.colors.headerBg` | `"selectedBg" / "toolPendingBg" / "none"` | `"selectedBg"`；none 不铺底色，其余取当前 Pi 主题角色 |
 | `math.mode` | `"streaming" / "final" / "off"` | `"streaming"`；控制公式成像时机，不修改数学源码 |
-| `mermaid.fallback` | 布尔 | `true`，允许既有插件分支处理宿主转换后剩下的围栏。不是原生引擎选择器，不覆盖 Pi 的原生配色或强制出图；不改变既有下载策略 |
+| `mermaid.fallback` | 布尔 | `true`，允许既有插件分支处理宿主转换后剩下的围栏。不是原生引擎选择器，不覆盖 Pi 的原生配色或强制出图；只在原生策略允许的阶段兜底；离线约束见下文 |
 
 每个存在的文件都必须有数值 `schemaVersion: 1`；其余键都可省略，可只有版本。不做字符串/布尔转换，不将 null 当“忽略”。对象逐叶覆盖，未知字段/版本、数组、错误类型及非法枚举均拒绝。`$schema` 是可选的编辑器提示，不参与合并也不被获取。偏好应是普通文件，每份最多 64 KiB；不通过链接或特殊文件读其他路径。
+
+### 可选后端与离线
+
+- Mermaid 兜底沿用已安装/已缓存的 beautiful-mermaid；**非离线**且未禁用时，首次遇到合格围栏、依赖缺失才可能在专用缓存运行既有的 npm 安装。fallback=false 连加载器也不启动；不控制其他插件或 Pi 原生转换器。
+- CJK 公式字形先用系统/缓存字体，非离线时按需取既有 Noto 资源，校验大小和 SHA-256 后放入字体缓存。打包的 MathJax 本身不需要下载。MathJax 排版失败时，非离线路径可能调用本地 TeX；继承的 Tectonic 会先用 `--only-cached`，失败可重试取包。
+- **Fork 的离线否决**：`PI_OFFLINE=1` 或 Pi 的 `--offline` 禁止上述 npm/字体下载，并停用外部 TeX（本地 TeX 发行版也可能自动装包）。冷缓存退回源码/文本或系统字体，不补装；已热的 JS、字体、内置 MathJax 可用。这不是给其他插件提供网络沙箱。普通在线会话要单独关闭三条继承路径可设 `PI_BODY_RENDER_MERMAID_INSTALL=0`、`PI_BODY_RENDER_FONT_DOWNLOAD=0`、`PI_BODY_RENDER_TEX=off`。这些是后端限制，不覆盖任何 JSON 偏好。
 
 ## 命令与诊断
 

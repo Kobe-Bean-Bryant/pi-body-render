@@ -14,8 +14,9 @@ test("only display lifecycle and a UI command are registered", () => {
 	function visit(n: ts.Node) {
 		if (ts.isCallExpression(n) && ts.isPropertyAccessExpression(n.expression) && n.expression.expression.getText(src) === "pi") {
 			const fn = n.expression.name.text;
-			assert(["getCommands", "on", "registerCommand"].includes(fn), fn);
-			if (fn !== "getCommands") {
+			assert(["getCommands", "getSettings", "on", "registerCommand"].includes(fn), fn);
+			if (fn === "getSettings" || fn === "getCommands") assert.equal(n.arguments.length, 0);
+			else {
 				const key = n.arguments[0]; assert(key && ts.isStringLiteral(key));
 				(fn === "on" ? events : commands).push(key.text);
 			}

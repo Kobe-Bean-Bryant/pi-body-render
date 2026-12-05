@@ -6,6 +6,8 @@ import { join } from "node:path";
 import { after, type TestContext, test } from "node:test";
 import { setCapabilities, setCellDimensions } from "@earendil-works/pi-tui";
 import { configureTextFonts, FontPendingError, scriptsIn, textFontOptions, textFontStatus } from "../src/pi/cjk-font.ts";
+import { offline } from "../src/pi/runtime.ts";
+import { detectTexBackend } from "../src/pi/tex-backend.ts";
 import { createMathRenderer } from "../src/pi/formula.ts";
 import { setKittyWriter } from "../src/pi/kitty.ts";
 import { loadMathJaxSync } from "../src/core/math/mathjax.ts";
@@ -107,6 +109,22 @@ test("PI_BETTER_RENDER_FONT_DOWNLOAD=0 never downloads", () => {
 	configureTextFonts({ system: none, generic: [], dir, fetch, allowDownload: false, downloads: { han: spec(bytes, "No.ttf"), hangul: spec(bytes, "NoKR.ttf") } });
 	assert.doesNotThrow(() => textFontOptions(svgWith("中文")));
 	assert.equal(calls.length, 0);
+});
+
+test("Pi offline veto: no missing-font fetch or external TeX, even if a backend is requested", () => {
+	assert(offline({},["pi","--offline"])); assert(!offline({},[]));
+	const old = process.env.PI_OFFLINE, allow = process.env.PI_BODY_RENDER_FONT_DOWNLOAD;
+	try {
+		process.env.PI_OFFLINE="1"; process.env.PI_BODY_RENDER_FONT_DOWNLOAD="1";
+		const {fetch,calls}=gatedFetch(bytes);
+		configureTextFonts({system:none,generic:[],dir,fetch,downloads:{han:spec(bytes,"Offline.ttf"),hangul:spec(bytes,"OfflineKR.ttf")}});
+		assert.deepEqual(textFontOptions(svgWith("中文")),{loadSystemFonts:true});
+		assert.deepEqual(calls,[]); assert.equal(detectTexBackend(),undefined);
+	} finally {
+		if (old===undefined) delete process.env.PI_OFFLINE; else process.env.PI_OFFLINE=old;
+		if (allow===undefined) delete process.env.PI_BODY_RENDER_FONT_DOWNLOAD; else process.env.PI_BODY_RENDER_FONT_DOWNLOAD=allow;
+		configureTextFonts();
+	}
 });
 
 // A real CJK font stands in for the download, so the formula actually rasterizes with it.

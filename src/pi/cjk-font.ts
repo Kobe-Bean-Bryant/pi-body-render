@@ -16,7 +16,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, statSync } from "node:fs";
 import { mkdir, rename, writeFile } from "node:fs/promises";
-import { cacheDirectory, setting } from "./runtime.ts";
+import { cacheDirectory, offline, setting } from "./runtime.ts";
 import { basename, join } from "node:path";
 import { bumpVersion, requestRender } from "../core/state.ts";
 
@@ -102,7 +102,7 @@ function defaultConfig(): Config {
 		generic: GENERIC_FONTS,
 		downloads: DOWNLOADS,
 		dir: cacheDirectory("fonts"),
-		allowDownload: setting("FONT_DOWNLOAD") !== "0",
+		allowDownload: !offline() && setting("FONT_DOWNLOAD") !== "0",
 		fetch: (url, init) => fetch(url, init),
 	};
 }

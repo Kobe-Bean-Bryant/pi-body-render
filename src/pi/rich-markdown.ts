@@ -14,6 +14,7 @@ import type { Style } from "../core/style.ts";
 import { sliceByColumn, visibleWidth } from "../core/text.ts";
 
 import { mermaidDiagram } from "./mermaid.ts";
+import { allowsFallback, fenceHint, pathsForRender, type MermaidPath, type NativeMode } from "./mermaid-path.ts";
 
 export { cacheStats, clearBlockCache, type RenderOptions } from "../core/render/markdown.ts";
 
@@ -29,6 +30,8 @@ export interface RichMarkdownOptions extends Omit<RenderOptions, "style"> {
 	style: Style | (() => Style);
 	paddingX: number;
 	transform?: MarkdownTransform;
+	nativeMode?: () => NativeMode;
+	onMermaidPaths?: (paths: MermaidPath[]) => void;
 	copyCode?: (code: string) => Promise<void>;
 	onCopyError?: (error: unknown) => void;
 	requestRender?: () => void;
@@ -39,6 +42,8 @@ export class RichMarkdown implements Component {
 	private cacheVersion = "";
 	private cacheLines: string[] = [];
 	private actions: CodeAction[] = [];
+	private readonly inputHint: boolean;
+	private transformedHint = false;
 	private pressed?: CodeAction;
 	private copying = false;
 	private feedback?: { action: CodeAction; status: CopyStatus };
@@ -46,7 +51,7 @@ export class RichMarkdown implements Component {
 	constructor(
 		private readonly text: string,
 		private readonly options: RichMarkdownOptions,
-	) {}
+	) { this.inputHint = fenceHint.test(text); }
 
 	private style(): Style {
 		const { style } = this.options;
@@ -55,8 +60,10 @@ export class RichMarkdown implements Component {
 
 	render(width: number): string[] {
 		const style = this.style();
-		const version = `${style.key}\0${this.options.math.key}\0${state.version}`;
-		if (width === this.cacheWidth && version === this.cacheVersion) return this.withFeedback();
+		const base = `${style.key}\0${this.options.math.key}\0${state.version}\0${state.mermaid}\0`;
+		const policy = () => this.options.nativeMode?.() ?? "unknown";
+		let mode = this.inputHint || this.transformedHint ? policy() : undefined;
+		if (width === this.cacheWidth && base + (mode ?? "") === this.cacheVersion) return this.withFeedback();
 
 		const padding = Math.max(0, this.options.paddingX);
 		const contentWidth = Math.max(1, width - padding * 2);
@@ -66,10 +73,17 @@ export class RichMarkdown implements Component {
 		} catch {
 			// transformers are display sugar; ignore failures like pi does
 		}
+		this.transformedHint = markdown === this.text ? this.inputHint : fenceHint.test(markdown);
+		if (this.transformedHint && !mode) mode = policy(); // another host transformer introduced a fence
+		const diagram = state.mermaid && allowsFallback(mode ?? "unknown", this.options.streaming)
+			? ("diagram" in this.options ? this.options.diagram : mermaidDiagram) : undefined;
+		const counts = {diagram: 0, source: 0};
 		const prefix = " ".repeat(padding);
 		const actions: CodeAction[] = [];
 		const lines = markdown.trim()
-			? renderCore(markdown, contentWidth, { style, table: this.options.table, math: this.options.math, streaming: this.options.streaming, diagram: "diagram" in this.options ? this.options.diagram : mermaidDiagram }, this.options.copyCode ? actions : undefined)
+			? renderCore(markdown, contentWidth, { style, table: this.options.table, math: this.options.math, streaming: this.options.streaming, diagram,
+				onMermaidBlock: n => { counts.diagram += n.diagram; counts.source += n.source; },
+			}, this.options.copyCode ? actions : undefined)
 				.map((line) => (line ? prefix + line : line))
 			: [];
 		this.actions = actions.map((action) => ({ ...action, x: action.x + padding }));
@@ -77,8 +91,12 @@ export class RichMarkdown implements Component {
 		this.feedback = undefined;
 
 		this.cacheWidth = width;
-		this.cacheVersion = version;
+		this.cacheVersion = base + (mode ?? "");
 		this.cacheLines = lines;
+		if (this.options.onMermaidPaths && (this.inputHint || this.transformedHint || counts.diagram || counts.source)) {
+			const paths = pathsForRender(this.text, markdown, this.options.streaming, counts, diagram === mermaidDiagram);
+			if (paths.length) this.options.onMermaidPaths(paths);
+		}
 		return lines;
 	}
 

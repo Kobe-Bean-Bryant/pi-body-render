@@ -13,7 +13,15 @@ import type { CodeAction, DiagramRenderer, MathRenderer, RenderContext, TableDis
 import { lex } from "./lexer.ts";
 
 const BLOCK_CACHE_LIMIT = 4000;
-type RenderedBlock = { lines: string[]; actions: CodeAction[] };
+export interface FenceCounts { diagram: number; source: number }
+type RenderedBlock = { lines: string[]; actions: CodeAction[]; fences?: FenceCounts };
+const diagramIds = new WeakMap<DiagramRenderer, number>();
+let nextDiagramId = 1;
+function diagramId(renderer?: DiagramRenderer): number {
+	if (!renderer) return 0;
+	if (!diagramIds.has(renderer)) diagramIds.set(renderer, nextDiagramId++);
+	return diagramIds.get(renderer)!;
+}
 const blockCache = new Map<string, RenderedBlock>();
 const byToken = new WeakMap<object, { context: string; block: RenderedBlock }>();
 
@@ -45,6 +53,7 @@ export function clearBlockCache(): void {
 
 export interface RenderOptions {
 	table?: TableDisplay;
+	onMermaidBlock?: (counts: Readonly<FenceCounts>) => void;
 	style: Style;
 	math: MathRenderer;
 	streaming: boolean;
@@ -56,7 +65,7 @@ export function renderMarkdown(markdown: string, width: number, options: RenderO
 	const { style, math, streaming, diagram, table } = options;
 	const tokens = lex(markdown, streaming);
 	const ctx: RenderContext = { style, math, width, streaming, listDepth: 0, diagram, table };
-	const base = `${width}\0${style.key}\0${math.key}\0${table ? JSON.stringify(table) : ""}\0${state.version}\0${state.lineNumbers ? 1 : 0}${state.mermaid ? 1 : 0}${diagram ? 1 : 0}\0`;
+	const base = `${width}\0${style.key}\0${math.key}\0${table ? JSON.stringify(table) : ""}\0${state.version}\0${state.lineNumbers ? 1 : 0}${state.mermaid ? 1 : 0}:${diagramId(diagram)}\0`;
 	const lastIndex = tokens.length - 1;
 	const lines: string[] = [];
 	tokens.forEach((token: any, i) => {
@@ -76,11 +85,15 @@ export function renderMarkdown(markdown: string, width: number, options: RenderO
 		} else {
 			block = cached(`${context}\0${token.type}\0${token.raw}`, () => {
 				const buttons: CodeAction[] = [];
-				const rendered = renderBlock(token, { ...ctx, streaming: phase !== "f", onCode: actions ? (action) => buttons.push(action) : undefined });
-				return { lines: rendered, actions: buttons };
+				let fences: FenceCounts | undefined;
+				const rendered = renderBlock(token, { ...ctx, streaming: phase !== "f", onCode: actions ? (action) => buttons.push(action) : undefined,
+					onMermaidFence: drawn => { (fences ??= {diagram: 0, source: 0})[drawn ? "diagram" : "source"]++; },
+				});
+				return { lines: rendered, actions: buttons, fences };
 			});
 			byToken.set(token, { context, block });
 		}
+		if (block.fences) options.onMermaidBlock?.(block.fences); // replay evidence on LRU AND token-identity hits
 		if (block.lines.length === 0) return;
 		if (lines.length > 0) lines.push("");
 		for (const action of block.actions) actions?.push({ ...action, y: action.y + lines.length });

@@ -9,7 +9,7 @@
  * removed afterwards.
  */
 import { execFile } from "node:child_process";
-import { setting } from "./runtime.ts";
+import { offline, setting } from "./runtime.ts";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
@@ -115,6 +115,8 @@ let detected: TexBackend | null | undefined;
 
 /** Find a TeX toolchain (cached). Set PI_BODY_RENDER_TEX=off to disable, =tectonic/latex to force. */
 export function detectTexBackend(): TexBackend | undefined {
+	// Some distributions auto-install missing packages; even a local executable is not an offline guarantee.
+	if (offline()) return undefined;
 	if (detected !== undefined) return detected ?? undefined;
 	const pref = setting("TEX")?.toLowerCase();
 	detected = null;

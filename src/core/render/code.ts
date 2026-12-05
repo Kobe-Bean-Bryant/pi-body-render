@@ -37,11 +37,17 @@ export function fenceClosed(raw: string): boolean {
 export function renderCode(token: any, ctx: RenderContext): string[] {
 	const { style } = ctx;
 	const lang: string = (token.lang ?? "").trim().split(/\s+/)[0] ?? "";
-	const source: string = (token.text ?? "").replace(/\t/g, "    ");
+	const original: string = token.text ?? "";
+	const mermaid = lang.toLowerCase() === "mermaid";
 	if (ctx.diagram && (!ctx.streaming || fenceClosed(token.raw ?? ""))) {
-		const diagram = ctx.diagram.render(lang, source, ctx);
-		if (diagram) return diagram;
+		const diagram = ctx.diagram.render(lang, original, ctx);
+		if (diagram) {
+			if (mermaid) ctx.onMermaidFence?.(true);
+			return diagram;
+		}
 	}
+	if (mermaid) ctx.onMermaidFence?.(false);
+	const source = original.replace(/\t/g, "    "); // gutter/highlight only, never the diagram input or Copy
 	const highlighted = style.highlight(source, lang || undefined) ?? source.split("\n").map((l) => style.fg("mdCodeBlock", l));
 
 	const width = Math.max(8, ctx.width);

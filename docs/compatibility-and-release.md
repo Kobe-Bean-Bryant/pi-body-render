@@ -12,4 +12,6 @@ Platform-specific observations are not universal compatibility promises.
 
 **P2** — Grid rules only between logical data rows; semantic roles and horizontal padding without changing Markdown, the column algorithm or narrow cards. Compare identical fixtures at multiple widths.
 
+**P3** — Native Mermaid first. Observe actual transform/fallback/source boundaries, respect off/final/streaming and disable optional network backends offline. Do not infer a specific host engine.
+
 See the architecture, configuration and model-isolation documents for the contracts and gates.

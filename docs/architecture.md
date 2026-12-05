@@ -5,10 +5,19 @@
 ## 沿用什么
 
 - `src/core/render/` 保留增量 lexer、块/行内分派、表格、代码和缓存。`markdown.ts` 按宽度、样式、数学模式、渲染版本与流式阶段复用已完成的块；新增影响布局的配置必须参与缓存失效。字素、宽度和 ANSI 换行应沿用 pi-tui，而非用字符串长度代替列数。
-- `src/pi/rich-markdown.ts` 先执行原 Markdown 的 transform，再解析正文。Pi 1.8 在宿主转换链的第一位尝试原生 Mermaid；成功后不再是 Mermaid 围栏。原版 `mermaid.ts` 只对仍存在的围栏尝试另一引擎。报告“宿主已转换”“本插件实际兜底”“显示源码”；无逐块来源证据就报告未知。基线不改兜底与下载策略。
+- `src/pi/rich-markdown.ts` 先执行原 Markdown 的 transform，再解析正文。Pi 1.8 在宿主转换链的第一位尝试原生 Mermaid；成功后不再是 Mermaid 围栏。原版 `mermaid.ts` 只对仍存在的围栏尝试另一引擎。报告“宿主已转换”“本插件实际兜底”“显示源码”；无逐块来源证据就报告未知。这描述的是转换边界，不是从画面猜引擎。
 - 代码按钮绑定原始 code token，不从画好的行反推源码。`src/core/math/`、`src/pi/formula.ts`、`kitty.ts` 负责公式布局和传输，不得改写消息。PNG/占位符进渲染缓存，不进会话。
 - 表格把可用宽度先减去边框和两侧留白，再沿用原有 `fitColumns`。圆角、表头线和行间交点共用同一组实测列宽；行间线插在逻辑行循环外侧，不碰单元格的换行、源 token 或窄屏卡片。布局/角色快照进入块缓存键；会话命令/reload 推进组件缓存代次。
 - 颜色取 Pi 当前主题语义角色；布局由渲染器负责，终端字体/背景仍归终端。不要重造独立主题系统。
+
+### P3：观察实际 Mermaid 路径
+
+每个助手文字槽仍只调用一次原生 transform（按内容宽度），不额外调用探针转换，不注册 transformer。遇到 Mermaid 时仅读公开 `pi.getSettings().markdown.mermaid`；没有改变私有宿主适配。明确的 off 禁止 Fork；final 在**整条消息**流式期间都禁止 Fork（包括已闭合、可复用的前缀块）；streaming 才允许已闭合围栏流式兜底。设置不可证时仍调用宿主，Fork 不试。仅在已验证的 Pi 1.8.0 上，公开设置对象中缺省该键才采用文档默认 streaming。Fork 的 fallback=false 对宿主没有否决权。
+
+- `host-transformed`：在本次真实 transform 前读到的 Markdown Mermaid token，之后不再作为 Mermaid 围栏进入代码分支。可能来自 Pi 或另一 transformer，甚至是删除/替换，不是特定引擎或出图证明。
+- `fork-fallback`：Fork 的现有 renderer 对余下围栏**返回了图形行**。加载器的 ready 状态本身不算。
+- `source`：实际走了代码显示分支（包括未闭合、太窄、离线缺依赖等）；指转换后的围栏源码。Copy 取 token，不从显示行/行号反推。
+- `unknown`：没观察到、外来 renderer，或前后围栏对应不清楚。混合文字槽列出实际路径的集合；用围栏正文的多重集核对是否只消耗了部分原围栏，不把其他段落的变化算为出图。块缓存保留分支计数并在命中时重放，不存诊断日志；命令只保留本次接管期间最近一次相关绘制的标签，不是对当前屏幕的盘点。
 
 ## 宿主边界
 

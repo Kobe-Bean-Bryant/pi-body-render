@@ -106,6 +106,9 @@ if [[ -n $ref ]]; then
     step config-lifecycle lab_run '(deny network*)' "${life[@]}"
     if [[ -d $lab/peers ]]; then step config-lifecycle-peers lab_run '(deny network*)' "${life[@]}" "${extra[@]}"; fi
   fi
+  if [[ -f $lab/fork-dev/test/config/mermaid-path-pty.py ]]; then
+    step mermaid-paths lab_run '(deny network*)' python3 -Bu "$lab/fork-dev/test/config/mermaid-path-pty.py" --pi "$pi" --candidate "$lab/fork-prod" --warm "$lab/fork-dev"
+  fi
   wire_c=(node "$lab/fork-dev/test/baseline/wire.mjs" "${common[@]}")
   gate=0
   step wire-C lab_run "$loop_policy" "${wire_c[@]}" || gate=1

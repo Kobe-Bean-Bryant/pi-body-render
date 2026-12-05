@@ -33,6 +33,8 @@ declare module "@earendil-works/pi-coding-agent" {
 	export interface ExtensionCommandContext extends ExtensionContext {}
 
 	export interface ExtensionAPI {
+		/** Public, effective merged settings; only markdown.mermaid is inspected. */
+		getSettings?(): { markdown?: { mermaid?: unknown } };
 		getCommands(): Array<{ name: string; source: string; sourceInfo?: { path: string; source: string; origin: string; scope: string } }>;
 		on(event: string, handler: (event: any, ctx: ExtensionContext) => unknown): () => void;
 		registerCommand(

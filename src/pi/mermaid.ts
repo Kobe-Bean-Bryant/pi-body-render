@@ -20,7 +20,7 @@ import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { cacheDirectory, setting } from "./runtime.ts";
+import { cacheDirectory, offline, setting } from "./runtime.ts";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { bumpVersion, requestRender, state } from "../core/state.ts";
@@ -109,7 +109,7 @@ async function findOrInstall(): Promise<any> {
 	if (!prefix) throw new Error("Pi agent directory unavailable");
 	const cached = await importFrom(join(prefix, "node_modules")).catch(() => undefined);
 	if (cached) return cached;
-	if (setting("MERMAID_INSTALL") === "0") throw new Error("not installed (download disabled)");
+	if (offline() || setting("MERMAID_INSTALL") === "0") throw new Error("not installed (download disabled)");
 	setEngine("installing");
 	await mkdir(prefix, { recursive: true });
 	// Own package.json, so npm never walks up into an enclosing project.

@@ -15,6 +15,7 @@ import { captureTui, type Tui, VisualAdapter } from "./compat/tui.ts";
 import { configureTextFonts } from "./cjk-font.ts";
 import { forgetFormulaSources } from "./copy.ts";
 import { clearFormulaCache, createMathRenderer } from "./formula.ts";
+import { nativePolicy, type MermaidPath } from "./mermaid-path.ts";
 import { mermaidEngine } from "./mermaid.ts";
 import { cacheStats, clearBlockCache, RichMarkdown } from "./rich-markdown.ts";
 import { setHostDirectory } from "./runtime.ts";
@@ -49,9 +50,11 @@ export default function bodyRender(pi: ExtensionAPI): void {
 	let session: object | undefined;
 	const prefs = new Preferences(entry);
 	let table: ReturnType<Preferences["tableDisplay"]>;
+	const policy = () => nativePolicy(() => pi.getSettings?.(), Host.VERSION);
+	let paths: MermaidPath[] = [];
 	const visuals = new VisualAdapter();
 	const body = new BodyAdapter(Host.AssistantMessageComponent, Markdown, () => {
-		visuals.stop(); setRenderRequester(undefined); dropCaches();
+		paths = []; visuals.stop(); setRenderRequester(undefined); dropCaches();
 	});
 	let styleCache: { colors: unknown; key: string; style: Style } | undefined;
 
@@ -90,7 +93,7 @@ export default function bodyRender(pi: ExtensionAPI): void {
 	const math = createMathRenderer(() => currentStyle().mathColor, () => visuals.ready() && body.attached());
 
 	function refresh(): void {
-		bumpVersion(); try { tui?.invalidate(); tui?.requestRender(); } catch { body.stop("redraw unavailable"); }
+		paths = []; bumpVersion(); try { tui?.invalidate(); tui?.requestRender(); } catch { body.stop("redraw unavailable"); }
 	}
 	function activate(ctx: ExtensionContext): void {
 		if (!prefs.value("enabled")) {
@@ -109,6 +112,7 @@ export default function bodyRender(pi: ExtensionAPI): void {
 			if (!body.attach((text, paddingX, streaming, transform) => new RichMarkdown(text, {
 				style: currentStyle, math, streaming, paddingX, transform,
 				get table() { return table; },
+				nativeMode: () => policy().mode, onMermaidPaths: observed => { paths = observed; },
 				copyCode: tui?.mode === "fullscreen" ? Host.copyToClipboard : undefined,
 				onCopyError: () => ui?.notify("pi-body-render: clipboard unavailable", "error"),
 				requestRender: () => tui?.requestRender(),
@@ -135,7 +139,7 @@ export default function bodyRender(pi: ExtensionAPI): void {
 		state.mermaid = prefs.value("mermaid.fallback")!;
 	}
 	function report(ctx: ExtensionContext, detailed = false): string {
-		const reg = registrations(pi), attached = body.attached();
+		const reg = registrations(pi), attached = body.attached(), native = policy();
 		let theme = "Unknown", terminal = "Unknown";
 		try { theme = ctx.ui.theme?.name || "Unknown"; } catch {}
 		if (ctx.mode === "tui" && tui) try {
@@ -153,7 +157,8 @@ export default function bodyRender(pi: ExtensionAPI): void {
 			`images: ${visuals.ready() ? visuals.mode + " (adapter; physical display Not verified)" : visuals.note === "installed" ? "displaced; Unicode" : visuals.note}`,
 			...(detailed ? prefs.lines() : [`config: v1 ${prefs.health} | lines: ${prefs.value("code.lineNumbers") ?? "Not applied"} | math: ${prefs.value("math.mode") ?? "Not applied"} | mermaid fallback enabled: ${prefs.value("mermaid.fallback") ?? "Not applied"}`]),
 			`MathJax: ${mathjaxReady() ? "ready" : "Not verified"}`,
-			`mermaid fallback: ${mermaidEngine().state} (per-block native engine Not verified)`,
+			`Pi markdown.mermaid: ${native.mode} (${native.basis}) | fallback loader: ${mermaidEngine().state}`,
+			`mermaid path (last observed slot): ${paths.join(" + ") || "unknown"} | host engine: Unknown`,
 			`block cache: ${cacheStats.hits} hits / ${cacheStats.misses} misses`,
 			"context sanitizer: not registered",
 			"C=A verified in recorded macOS Pi 1.8.0 loopback RPC/fullscreen PTY fixtures only; this session/other hosts Not verified",

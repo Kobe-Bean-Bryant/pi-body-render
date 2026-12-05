@@ -46,6 +46,8 @@ export interface TableDisplay {
 export interface RenderContext {
 	table?: TableDisplay;
 	onCode?: (action: CodeAction) => void;
+	/** Actual code branch, not inferred from the engine's load state. */
+	onMermaidFence?: (drawn: boolean) => void;
 	style: Style;
 	math: MathRenderer;
 	/** Available columns for the block being rendered. */
