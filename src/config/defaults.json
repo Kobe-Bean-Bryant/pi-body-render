@@ -4,6 +4,16 @@
   "code": {
     "lineNumbers": true
   },
+  "table": {
+    "rowRules": "between",
+    "paddingX": 1,
+    "colors": {
+      "border": "mdCodeBlockBorder",
+      "rowRule": "mdCodeBlockBorder",
+      "headerText": "mdHeading",
+      "headerBg": "selectedBg"
+    }
+  },
   "math": {
     "mode": "streaming"
   },

@@ -24,7 +24,7 @@ const version = (() => {
 	try { return JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")).version ?? "Unknown"; }
 	catch { return "Unknown"; }
 })();
-const args = ["status", "doctor", "config", "lines on", "lines off", "lines reset", "on", "off", "math:streaming", "math:final", "math:off", "lines", "mermaid", "clear-cache"];
+const args = ["status", "doctor", "config", "lines on", "lines off", "lines reset", "rows between", "rows none", "rows reset", "on", "off", "math:streaming", "math:final", "math:off", "lines", "mermaid", "clear-cache"];
 
 function registrations(pi: ExtensionAPI) {
 	try {
@@ -48,6 +48,7 @@ export default function bodyRender(pi: ExtensionAPI): void {
 	let ui: ExtensionContext["ui"] | undefined, tui: Tui | undefined;
 	let session: object | undefined;
 	const prefs = new Preferences(entry);
+	let table: ReturnType<Preferences["tableDisplay"]>;
 	const visuals = new VisualAdapter();
 	const body = new BodyAdapter(Host.AssistantMessageComponent, Markdown, () => {
 		visuals.stop(); setRenderRequester(undefined); dropCaches();
@@ -107,6 +108,7 @@ export default function bodyRender(pi: ExtensionAPI): void {
 			if (!tui) { body.stop("TUI capture not verified"); return; }
 			if (!body.attach((text, paddingX, streaming, transform) => new RichMarkdown(text, {
 				style: currentStyle, math, streaming, paddingX, transform,
+				get table() { return table; },
 				copyCode: tui?.mode === "fullscreen" ? Host.copyToClipboard : undefined,
 				onCopyError: () => ui?.notify("pi-body-render: clipboard unavailable", "error"),
 				requestRender: () => tui?.requestRender(),
@@ -127,6 +129,7 @@ export default function bodyRender(pi: ExtensionAPI): void {
 	// change another owner's switches. refresh() advances the cache generation even
 	// for a source-only change; RichMarkdown rebuilds buttons/geometry at the new width.
 	function applyValues(): void {
+		table = prefs.tableDisplay();
 		state.lineNumbers = prefs.value("code.lineNumbers")!;
 		state.math = prefs.value("math.mode")!;
 		state.mermaid = prefs.value("mermaid.fallback")!;
@@ -183,6 +186,8 @@ export default function bodyRender(pi: ExtensionAPI): void {
 				case "lines on": case "lines off": prefs.set("code.lineNumbers", arg === "lines on"); break;
 				case "lines reset": prefs.reset("code.lineNumbers"); break;
 				case "lines": prefs.set("code.lineNumbers", !prefs.value("code.lineNumbers")); break;
+				case "rows between": case "rows none": prefs.set("table.rowRules", arg === "rows between" ? "between" : "none"); break;
+				case "rows reset": prefs.reset("table.rowRules"); break;
 				case "mermaid": prefs.set("mermaid.fallback", !prefs.value("mermaid.fallback")); break;
 				case "math:streaming": case "math:final": case "math:off": prefs.set("math.mode", arg.slice(5) as typeof state.math); break;
 				case "clear-cache":

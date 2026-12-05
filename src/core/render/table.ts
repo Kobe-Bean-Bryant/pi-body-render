@@ -72,12 +72,18 @@ export function renderTable(token: any, ctx: RenderContext): string[] {
 		});
 	}
 
-	const available = ctx.width - (3 * n + 1);
+	const table = ctx.table;
+	const padding = table?.paddingX ?? 1;
+	const space = " ".repeat(padding);
+	const available = ctx.width - ((2 * padding + 1) * n + 1);
 	const widths = fitColumns(natural, minimum, available);
 	if (!widths) return renderCards(header, rows, ctx);
 
-	const border = (s: string) => style.fg("mdCodeBlockBorder", s);
-	const rule = (l: string, m: string, r: string) => border(l + widths.map((w) => "─".repeat(w + 2)).join(m) + r);
+	const edge = table?.border ?? "mdCodeBlockBorder";
+	const border = (s: string) => style.fg(edge, s);
+	const bg = table?.headerBg === "none" ? "" : table?.headerBg === "toolPendingBg" ? style.codeBg : style.headerBg;
+	const rule = (l: string, m: string, r: string, role = edge) =>
+		style.fg(role, l + widths.map((w) => "─".repeat(w + 2 * padding)).join(m) + r);
 	const renderRow = (cells: string[], isHeader: boolean): string[] => {
 		const wrapped = widths.map((w, i) => wrap(cells[i] ?? "", w));
 		const height = Math.max(...wrapped.map((c) => c.length));
@@ -86,8 +92,8 @@ export function renderTable(token: any, ctx: RenderContext): string[] {
 			let s = border("│");
 			widths.forEach((w, i) => {
 				const content = pad(wrapped[i]![line] ?? "", w, isHeader ? "left" : aligns[i]);
-				const cell = ` ${isHeader ? style.bold(style.fg("mdHeading", content)) : content} `;
-				s += (isHeader && style.headerBg ? style.headerBg + cell + "\x1b[49m" : cell) + border("│");
+				const cell = space + (isHeader ? style.bold(style.fg(table?.headerText ?? "mdHeading", content)) : content) + space;
+				s += (isHeader && bg ? bg + cell + "\x1b[49m" : cell) + border("│");
 			});
 			out.push(s);
 		}
@@ -95,7 +101,11 @@ export function renderTable(token: any, ctx: RenderContext): string[] {
 	};
 
 	const lines = [rule("╭", "┬", "╮"), ...renderRow(header, true), rule("├", "┼", "┤")];
-	for (const row of rows) lines.push(...renderRow(row, false));
+	const between = table?.rowRules === "between" && rows.length > 1 ? rule("├", "┼", "┤", table.rowRule) : undefined;
+	rows.forEach((row, index) => {
+		if (index && between) lines.push(between);
+		lines.push(...renderRow(row, false));
+	});
 	lines.push(rule("╰", "┴", "╯"));
 	return lines;
 }

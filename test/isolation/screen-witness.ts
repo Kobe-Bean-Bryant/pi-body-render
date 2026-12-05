@@ -34,10 +34,12 @@ export default function screenWitness(pi: ExtensionAPI) {
 			if (!seq || seq === seen) return;
 			const hits: Record<string, number[]> = {};
 			let numbered: boolean | undefined;
+			let gridRules = 0;
 			const diagnostics: string[] = [];
 			for (const [y, row] of (tui.previousScreen ?? []).entries()) {
 				const line = stripTerminalSequences(row) as string;
-				if (configLab && /(?:pi-body-render 0\.|config: v1|body hook:|body owner:|shared: |local: |temporary: |enabled = |code\.lineNumbers = |math\.mode = |mermaid\.fallback = |context sanitizer:|C=A verified in recorded)/.test(line)) diagnostics.push(line.trim());
+				if (configLab && line.includes("├─────────┼───────────────────────┼──────┤")) gridRules++;
+				if (configLab && /(?:pi-body-render 0\.|config: v1|body hook:|body owner:|shared: |local: |temporary: |enabled = |code\.lineNumbers = |table\.[\w.]+ = |math\.mode = |mermaid\.fallback = |context sanitizer:|C=A verified in recorded)/.test(line)) diagnostics.push(line.trim());
 				const hit = (name: string, text: string, start = 0) => {
 					const i = line.indexOf(text, start);
 					if (i >= 0) hits[name] = [visibleWidth(line.slice(0, i)) + 1, y + 1, visibleWidth(text)];
@@ -58,7 +60,7 @@ export default function screenWitness(pi: ExtensionAPI) {
 				const c = new Host({ role: "assistant", stopReason: "stop", content: [{ type: "text", text: "```ts\nconst wire_copy = 17;\n```" }] });
 				sampleNumbered = c.render(80).some(line => /(?:^|\s)1\s+const wire_copy/.test(stripTerminalSequences(line)));
 			}
-			writeFileSync(path + ".tmp", JSON.stringify({ seq, columns: tui.terminal.columns, hits, numbered, sampleNumbered, diagnostics,
+			writeFileSync(path + ".tmp", JSON.stringify({ seq, columns: tui.terminal.columns, hits, numbered, gridRules, sampleNumbered, diagnostics,
 				fork: Symbol.for("pi-body-render/assistant-owner/v1") in AssistantMessageComponent.prototype }));
 			renameSync(path + ".tmp", path); seen = seq;
 		}, 20);

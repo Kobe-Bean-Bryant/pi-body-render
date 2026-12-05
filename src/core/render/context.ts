@@ -33,7 +33,18 @@ export interface DiagramRenderer {
 	note(lang: string): string;
 }
 
+/** Validated Pi grid preferences. Other hosts may omit this to keep their original layout. */
+export interface TableDisplay {
+	readonly rowRules: "none" | "between";
+	readonly paddingX: 0 | 1 | 2;
+	readonly border: "mdCodeBlockBorder" | "mdHr" | "mdQuoteBorder" | "muted";
+	readonly rowRule: TableDisplay["border"];
+	readonly headerText: "mdHeading" | "accent" | "text";
+	readonly headerBg: "selectedBg" | "toolPendingBg" | "none";
+}
+
 export interface RenderContext {
+	table?: TableDisplay;
 	onCode?: (action: CodeAction) => void;
 	style: Style;
 	math: MathRenderer;

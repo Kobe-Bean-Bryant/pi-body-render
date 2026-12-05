@@ -9,7 +9,7 @@
 import { state } from "../state.ts";
 import type { Style } from "../style.ts";
 import { renderBlock } from "./blocks.ts";
-import type { CodeAction, DiagramRenderer, MathRenderer, RenderContext } from "./context.ts";
+import type { CodeAction, DiagramRenderer, MathRenderer, RenderContext, TableDisplay } from "./context.ts";
 import { lex } from "./lexer.ts";
 
 const BLOCK_CACHE_LIMIT = 4000;
@@ -44,6 +44,7 @@ export function clearBlockCache(): void {
 }
 
 export interface RenderOptions {
+	table?: TableDisplay;
 	style: Style;
 	math: MathRenderer;
 	streaming: boolean;
@@ -52,10 +53,10 @@ export interface RenderOptions {
 
 /** Render markdown to terminal lines of at most `width` columns (no padding). */
 export function renderMarkdown(markdown: string, width: number, options: RenderOptions, actions?: CodeAction[]): string[] {
-	const { style, math, streaming, diagram } = options;
+	const { style, math, streaming, diagram, table } = options;
 	const tokens = lex(markdown, streaming);
-	const ctx: RenderContext = { style, math, width, streaming, listDepth: 0, diagram };
-	const base = `${width}\0${style.key}\0${math.key}\0${state.version}\0${state.lineNumbers ? 1 : 0}${state.mermaid ? 1 : 0}${diagram ? 1 : 0}\0`;
+	const ctx: RenderContext = { style, math, width, streaming, listDepth: 0, diagram, table };
+	const base = `${width}\0${style.key}\0${math.key}\0${table ? JSON.stringify(table) : ""}\0${state.version}\0${state.lineNumbers ? 1 : 0}${state.mermaid ? 1 : 0}${diagram ? 1 : 0}\0`;
 	const lastIndex = tokens.length - 1;
 	const lines: string[] = [];
 	tokens.forEach((token: any, i) => {

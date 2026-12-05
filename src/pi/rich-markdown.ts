@@ -69,7 +69,7 @@ export class RichMarkdown implements Component {
 		const prefix = " ".repeat(padding);
 		const actions: CodeAction[] = [];
 		const lines = markdown.trim()
-			? renderCore(markdown, contentWidth, { style, math: this.options.math, streaming: this.options.streaming, diagram: "diagram" in this.options ? this.options.diagram : mermaidDiagram }, this.options.copyCode ? actions : undefined)
+			? renderCore(markdown, contentWidth, { style, table: this.options.table, math: this.options.math, streaming: this.options.streaming, diagram: "diagram" in this.options ? this.options.diagram : mermaidDiagram }, this.options.copyCode ? actions : undefined)
 				.map((line) => (line ? prefix + line : line))
 			: [];
 		this.actions = actions.map((action) => ({ ...action, x: action.x + padding }));

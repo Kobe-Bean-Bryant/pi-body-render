@@ -10,4 +10,6 @@ Platform-specific observations are not universal compatibility promises.
 
 **P1** — Schema v1: packaged defaults, shared, local and temporary display settings. File updates are transactional and read-only. Verify reload, reset, source attribution, invalid config and code-button integrity.
 
+**P2** — Grid rules only between logical data rows; semantic roles and horizontal padding without changing Markdown, the column algorithm or narrow cards. Compare identical fixtures at multiple widths.
+
 See the architecture, configuration and model-isolation documents for the contracts and gates.

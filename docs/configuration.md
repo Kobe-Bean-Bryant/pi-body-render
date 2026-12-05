@@ -11,7 +11,7 @@
 | local | `<agent-dir>/body-render.local.json` | 设备专属，不入库；可覆盖**所有**合法显示键，包括行号 |
 | temporary | Pi 进程内存 | 当前会话的命令覆盖，不改写以上文件 |
 
-agent-dir 来自 Pi 的 `getAgentDir()`，默认 `~/.pi/agent`（Windows 为 `%USERPROFILE%\.pi\agent`）。只读取这两个确切文件，不读取项目级偏好、不从别的 agent-dir 收回设置。缓存继续在 `<agent-dir>/body-render/cache/{deps,fonts}`。旧版行为环境变量仍只用于既有后端控制，不能覆盖 v1 的四个显示键或绕过宿主检查。
+agent-dir 来自 Pi 的 `getAgentDir()`，默认 `~/.pi/agent`（Windows 为 `%USERPROFILE%\.pi\agent`）。只读取这两个确切文件，不读取项目级偏好、不从别的 agent-dir 收回设置。缓存继续在 `<agent-dir>/body-render/cache/{deps,fonts}`。旧版行为环境变量仍只用于既有后端控制，不能覆盖 v1 的显示键或绕过宿主检查。
 
 ### 实例
 
@@ -22,6 +22,7 @@ agent-dir 来自 Pi 的 `getAgentDir()`，默认 `~/.pi/agent`（Windows 为 `%U
   "schemaVersion": 1,
   "enabled": true,
   "code": { "lineNumbers": true },
+  "table": { "rowRules": "between", "paddingX": 1 },
   "math": { "mode": "final" },
   "mermaid": { "fallback": false }
 }
@@ -37,6 +38,11 @@ agent-dir 来自 Pi 的 `getAgentDir()`，默认 `~/.pi/agent`（Windows 为 `%U
 |---|---|---|
 | `enabled` | 布尔 | `true`；实际接管还取决于 TUI、版本能力和所有权 |
 | `code.lineNumbers` | 布尔 | **`true`**；只进入显示边栏，Copy 绑定原始代码 |
+| `table.rowRules` | `"none" / "between"` | **`"between"`**；仅逻辑数据行之间加线。`none` 加上其余默认值即 P1 原网格 |
+| `table.paddingX` | 整数 `0 / 1 / 2` | `1`；每个网格单元格左右各几列，计入可用宽度 |
+| `table.colors.border`、`table.colors.rowRule` | `"mdCodeBlockBorder" / "mdHr" / "mdQuoteBorder" / "muted"` | 均为 `"mdCodeBlockBorder"`；前者包括外框、列及表头下沿，后者只管数据行间线 |
+| `table.colors.headerText` | `"mdHeading" / "accent" / "text"` | `"mdHeading"` |
+| `table.colors.headerBg` | `"selectedBg" / "toolPendingBg" / "none"` | `"selectedBg"`；none 不铺底色，其余取当前 Pi 主题角色 |
 | `math.mode` | `"streaming" / "final" / "off"` | `"streaming"`；控制公式成像时机，不修改数学源码 |
 | `mermaid.fallback` | 布尔 | `true`，允许既有插件分支处理宿主转换后剩下的围栏。不是原生引擎选择器，不覆盖 Pi 的原生配色或强制出图；不改变既有下载策略 |
 
@@ -47,6 +53,7 @@ agent-dir 来自 Pi 的 `getAgentDir()`，默认 `~/.pi/agent`（Windows 为 `%U
 - `/body-render config`：上次读取的两个路径、各层是否合法/缺失，临时覆盖列表及每个值的来源。不是写盘或隐式重新读取。
 - `/body-render status`：实际正文所有权、精简有效值、终端与模型隔离的已测范围；`doctor` 再列出完整配置来源、具体错误及降级原因。
 - `lines on/off/reset`（前缀均为 `/body-render`）：显式临时覆盖/删除行号覆盖。reset **不是**写回产品默认，而是露出下层有效值。`lines` 仍可切换。`on/off`、`math:streaming|final|off`、`mermaid` 也都是临时偏好；`clear-cache` 不改 JSON。
+- `rows none/between/reset`：仅在内存切换行间线或恢复下层设置。留白和颜色按 JSON 逐叶覆盖，不在命令里另建调色板。网格装不下仍用 P1 的卡片，不在卡片内加线或网格底色。
 - 修改有效偏好会推进渲染代次并重画，不复用旧行号边栏与按钮几何。无论哪一层设为 enabled，都不能越过原版/重复实例互斥、宿主方法检查、图像/选区能力检查或模型隔离边界。
 
 ## 何时重新读取、失败会怎样

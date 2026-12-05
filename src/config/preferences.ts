@@ -1,22 +1,30 @@
-/** A read-only, transactional reader. Only these four display leaves reach the renderer. */
+/** A read-only, transactional reader. Only validated display leaves reach the renderer. */
 import { lstatSync, readFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
+import type { TableDisplay } from "../core/render/context.ts";
 import type { MathMode } from "../core/state.ts";
 
 export interface Values {
 	enabled: boolean;
 	"code.lineNumbers": boolean;
+	"table.rowRules": TableDisplay["rowRules"];
+	"table.paddingX": TableDisplay["paddingX"];
+	"table.colors.border": TableDisplay["border"];
+	"table.colors.rowRule": TableDisplay["rowRule"];
+	"table.colors.headerText": TableDisplay["headerText"];
+	"table.colors.headerBg": TableDisplay["headerBg"];
 	"math.mode": MathMode;
 	"mermaid.fallback": boolean;
 }
 export type Field = keyof Values;
-const fields: Field[] = ["enabled", "code.lineNumbers", "math.mode", "mermaid.fallback"];
+const fields: Field[] = ["enabled", "code.lineNumbers", "table.rowRules", "table.paddingX", "table.colors.border",
+	"table.colors.rowRule", "table.colors.headerText", "table.colors.headerBg", "math.mode", "mermaid.fallback"];
 type Origin = "defaults" | "shared" | "local";
 type Snapshot = { values: Values; sources: Record<Field, Origin> };
 type Carry = { snapshot: Snapshot; temporary: Partial<Values> };
 interface Rule {
 	type: "object" | "boolean" | "integer" | "string";
-	properties?: Record<string, Rule>; required?: string[]; additionalProperties?: false; const?: number; enum?: string[];
+	properties?: Record<string, Rule>; required?: string[]; additionalProperties?: false; const?: number; enum?: (string | number)[];
 }
 export const schemaPath = new URL("../../schemas/body-render.v1.schema.json", import.meta.url);
 const defaultsPath = new URL("./defaults.json", import.meta.url);
@@ -36,7 +44,7 @@ function problem(rule: Rule, value: unknown, key = "$"): string | undefined {
 	} else {
 		if (rule.type === "integer" ? !Number.isInteger(value) : typeof value !== rule.type) return `${key}: expected ${rule.type}`;
 		if (rule.const !== undefined && value !== rule.const) return `${key}: expected version ${rule.const}`;
-		if (rule.enum && !rule.enum.includes(value as string)) return `${key}: expected ${rule.enum.join(' | ')}`;
+		if (rule.enum && !rule.enum.some(v => v === value)) return `${key}: expected ${rule.enum.join(' | ')}`;
 	}
 }
 export function validateDocument(doc: unknown, schema: Rule): Partial<Values> {
@@ -86,13 +94,20 @@ export class Preferences {
 	}
 	value<K extends Field>(field: K): Values[K] | undefined { return this.temporary[field] ?? this.snapshot?.values[field]; }
 	set<K extends Field>(field: K, value: Values[K]): void { if (this.usable) this.temporary[field] = value; }
+	tableDisplay(): TableDisplay | undefined {
+		if (!this.usable) return undefined;
+		return { rowRules: this.value("table.rowRules")!, paddingX: this.value("table.paddingX")!,
+			border: this.value("table.colors.border")!, rowRule: this.value("table.colors.rowRule")!,
+			headerText: this.value("table.colors.headerText")!, headerBg: this.value("table.colors.headerBg")! };
+	}
 	reset(field: Field): void { delete this.temporary[field]; }
 	start(dir: string | undefined, reason: string): void {
 		this.key = dir && isAbsolute(dir) ? JSON.stringify([this.entry, dir]) : undefined;
 		const previous = this.key && ['reload', 'new', 'resume', 'fork'].includes(reason) ? handoffs().get(this.key) : undefined;
 		if (this.key) handoffs().delete(this.key);
-		this.snapshot = previous?.snapshot;
-		this.temporary = reason === 'reload' ? { ...previous?.temporary } : {};
+		// A live update from an older v1 build may hand over fewer fields. Never project a partial snapshot.
+		this.snapshot = previous && fields.every(k => Object.hasOwn(previous.snapshot.values, k)) ? previous.snapshot : undefined;
+		this.temporary = this.snapshot && reason === 'reload' ? { ...previous?.temporary } : {};
 		this.layers = {}; this.error = undefined;
 		if (!this.key || !dir) { this.error = 'Pi agent directory unavailable'; return; }
 		this.layers.shared = { path: join(dir, 'body-render.json'), state: 'not read' };

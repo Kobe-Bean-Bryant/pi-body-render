@@ -10,10 +10,12 @@ const schema = JSON.parse(readFileSync(schemaPath, 'utf8'));
 const defaults = JSON.parse(readFileSync(new URL('../../src/config/defaults.json', import.meta.url), 'utf8'));
 const ok = [defaults, {schemaVersion: 1}, {schemaVersion: 1, $schema: 'https://example.invalid/never-fetched', code: {}},
   {schemaVersion: 1, enabled: false, code: {lineNumbers: false}, math: {mode: 'final'}, mermaid: {fallback: false}},
-  {schemaVersion: 1, math: {mode: 'off'}}];
+  {schemaVersion: 1, math: {mode: 'off'}}, {schemaVersion: 1, table: {}},
+  {schemaVersion: 1, table: {rowRules: 'none', paddingX: 0, colors: {border: 'mdHr', rowRule: 'mdQuoteBorder', headerText: 'accent', headerBg: 'none'}}}];
 const bad = [null, [], {}, {schemaVersion: 0}, {schemaVersion: 2}, {schemaVersion: '1'}, {schemaVersion: 1.5},
   ...[{enabled: 1}, {enabled: 'false'}, {enabled: null}, {code: []}, {code: {lineNumbers: 0}}, {math: {mode: 'fast'}},
-    {mermaid: {fallback: 'off'}}, {$schema: false}, {table: {}}, {code: {unknown: true}}, {forceHost: true}, {context: {}},
+    {mermaid: {fallback: 'off'}}, {$schema: false}, {table: null}, {table: {rowRules: 'all'}}, {table: {paddingX: 3}}, {table: {paddingX: '1'}},
+    {table: {colors: {headerBg: '#ffffff'}}}, {table: {colors: {other: 'text'}}}, {code: {unknown: true}}, {forceHost: true}, {context: {}},
     JSON.parse('{"__proto__":{}}'), {constructor: true}].map(o => ({schemaVersion: 1, ...o}))];
 function lab(t: TestContext) {
   const dir = mkdtempSync(join(tmpdir(), 'body-prefs-')); t.after(() => rmSync(dir, {recursive: true, force: true}));
@@ -46,10 +48,25 @@ test('independent Draft 2020-12 meta-schema and positive/negative corpus', {skip
 test('missing layers use actual product defaults; local may override every leaf', t => {
   const {shared,local,start,write} = lab(t); let p = start();
   assert.equal(p.health, 'valid'); assert.equal(p.value('code.lineNumbers'), true); assert(p.lines().some(l => l.startsWith('local: missing')));
-  write(shared, defaults); write(local, ok[3]); p = start();
+  write(shared, defaults); write(local, {...ok[3], table: ok.at(-1)!.table}); p = start();
   assert(p.lines().includes('code.lineNumbers = false [local]')); assert.equal(p.value('enabled'), false);
   assert.equal(p.value('mermaid.fallback'), false); assert.equal(p.value('math.mode'), 'final');
-  assert.equal(p.lines().filter(l => l.endsWith('[local]')).length, 4);
+  assert.deepEqual(p.tableDisplay(), {rowRules:'none',paddingX:0,border:'mdHr',rowRule:'mdQuoteBorder',headerText:'accent',headerBg:'none'});
+  assert.equal(p.lines().filter(l => l.endsWith('[local]')).length, Object.keys(validateDocument(defaults,schema)).length);
+});
+
+test('table leaves merge independently; temporary reset and reload recover the correct layout and origins', t => {
+  const {shared,local,start,write}=lab(t);
+  write(shared,{schemaVersion:1,table:{rowRules:'none',paddingX:2,colors:{headerText:'text',headerBg:'none'}}});
+  write(local,{schemaVersion:1,table:{colors:{headerText:'accent'}}});
+  let p=start(); assert(p.lines().includes('table.rowRules = none [shared]'));
+  assert(p.lines().includes('table.colors.headerText = accent [local]'));
+  assert(p.lines().includes('table.colors.border = mdCodeBlockBorder [defaults]'));
+  p.set('table.rowRules','between'); assert(p.lines().includes('table.rowRules = between [temporary]'));
+  p.reset('table.rowRules'); assert.equal(p.tableDisplay()!.rowRules,'none');
+  p.end('reload'); write(local,{schemaVersion:1,table:{paddingX:0,rowRules:'between'}});
+  p=start('reload'); assert.equal(p.tableDisplay()!.paddingX,0); assert.equal(p.tableDisplay()!.headerText,'text');
+  assert(p.lines().includes('table.rowRules = between [local]'));
 });
 
 test('temporary overrides and per-key reset do not touch read-only files', t => {

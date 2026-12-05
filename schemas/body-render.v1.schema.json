@@ -24,6 +24,24 @@
         }
       }
     },
+    "table": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "rowRules": { "type": "string", "enum": ["none", "between"] },
+        "paddingX": { "type": "integer", "enum": [0, 1, 2] },
+        "colors": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "border": { "type": "string", "enum": ["mdCodeBlockBorder", "mdHr", "mdQuoteBorder", "muted"] },
+            "rowRule": { "type": "string", "enum": ["mdCodeBlockBorder", "mdHr", "mdQuoteBorder", "muted"] },
+            "headerText": { "type": "string", "enum": ["mdHeading", "accent", "text"] },
+            "headerBg": { "type": "string", "enum": ["selectedBg", "toolPendingBg", "none"] }
+          }
+        }
+      }
+    },
     "math": {
       "type": "object",
       "additionalProperties": false,

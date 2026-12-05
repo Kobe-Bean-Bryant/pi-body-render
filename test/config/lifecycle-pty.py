@@ -82,7 +82,7 @@ def main():
         agent, work, session, env = prepare(Path(root), 'streaming')
         env.update(BODY_WIRE_AGENT=str(agent),BODY_CONFIG_RESUME='1', PI_MARKDOWN_PREVIEW_REGISTER_EXPORT_TOOL='false', FFF_ENABLE_HOME_SCAN='0')
         entries = [json.loads(line) for line in session.read_text().splitlines()]
-        entries[-1]['message']['content'][0]['text'] += '\n\n```ts\nconst wire_copy = 17;\n```'
+        entries[-1]['message']['content'][0]['text'] += '\n\n' + (HERE.parent/'fixtures/table-grid.md').read_text() + '\n```ts\nconst wire_copy = 17;\n```'
         session.write_text('\n'.join(map(json.dumps,entries))+'\n')
         pp = agent/'settings.json'; prefs = json.loads(pp.read_text()); packages = []
         if a.peers:
@@ -97,15 +97,19 @@ def main():
         def frozen(): return [(f.read_bytes(), f.stat().st_mtime_ns, f.stat().st_mode) for f in (shared,local)]
         def app(): return boot(a.pi,agent,work,session,env)
         with app() as u:
-            u.gutter(True); u.check('config','code.lineNumbers = true [defaults]','temporary: empty'); assert not shared.exists() and not local.exists()
+            u.gutter(True); u.wait(lambda: u.view()['gridRules'] == 2, 'default table has header and one between-rule')
+            u.check('config','code.lineNumbers = true [defaults]','temporary: empty'); assert not shared.exists() and not local.exists()
             u.replace('/new','new'); u.gutter(True,visible=False)
             u.replace('/config-lab-resume','resume'); u.gutter(True)
         with app() as u:
             u.gutter(True); print('PASS defaults: startup, /new first host component, actual restored transcript and process restart')
-            put(shared,dict(schemaVersion=1,enabled=True,code={'lineNumbers':True},math={'mode':'final'},mermaid={'fallback':False}))
-            put(local,dict(schemaVersion=1,code={'lineNumbers':False})); stamp=frozen(); u.replace('/reload','reload'); u.gutter(False)
+            put(shared,dict(schemaVersion=1,enabled=True,code={'lineNumbers':True},table={'rowRules':'between'},math={'mode':'final'},mermaid={'fallback':False}))
+            put(local,dict(schemaVersion=1,code={'lineNumbers':False},table={'rowRules':'none'})); stamp=frozen(); u.replace('/reload','reload'); u.gutter(False)
+            u.wait(lambda: u.view()['gridRules'] == 1, 'restored table without between-rule')
+            u.send('/body-render rows between'); u.wait(lambda: u.view()['gridRules'] == 2, 'cached table repainted')
+            u.send('/body-render rows reset'); u.wait(lambda: u.view()['gridRules'] == 1, 'cached table reset')
             u.check('config','config: v1 valid',f'shared: valid "{shared}"',f'local: valid "{local}"','temporary: empty',
-                    'enabled = true [shared]','code.lineNumbers = false [local]','math.mode = final [shared]','mermaid.fallback = false [shared]',print_as='CONFIG')
+                    'enabled = true [shared]','table.rowRules = none [local]','code.lineNumbers = false [local]','math.mode = final [shared]','mermaid.fallback = false [shared]',print_as='CONFIG')
             u.check('lines on','lines: true'); u.gutter(True); u.check('doctor','body hook: attached','code.lineNumbers = true [temporary]',
                     'temporary: code.lineNumbers','context sanitizer: not registered',
                     'C=A verified in recorded macOS Pi 1.8.0 loopback RPC/fullscreen PTY fixtures only; this session/other hosts Not verified',print_as='DOCTOR')
