@@ -111,7 +111,10 @@ def main():
             u.check('config','config: v1 valid',f'shared: valid "{shared}"',f'local: valid "{local}"','temporary: empty',
                     'enabled = true [shared]','table.rowRules = none [local]','code.lineNumbers = false [local]','math.mode = final [shared]','mermaid.fallback = false [shared]',print_as='CONFIG')
             u.check('lines on','lines: true'); u.gutter(True); u.check('doctor','body hook: attached','code.lineNumbers = true [temporary]',
-                    'temporary: code.lineNumbers','context sanitizer: not registered',
+                    'temporary: code.lineNumbers','display preferences: applied to fork lease',
+                    'table.colors.border = mdCodeBlockBorder [defaults]','table.colors.headerBg = selectedBg [defaults]',
+                    'table: rows=none paddingX=1','table header: text=mdHeading bg=selectedBg','block cache: generation ',
+                    'source:','theme: '+prefs['theme'],'other UI / Zentui component ownership: Unknown','context sanitizer: not registered',
                     'C=A verified in recorded macOS Pi 1.8.0 loopback RPC/fullscreen PTY fixtures only; this session/other hosts Not verified',print_as='DOCTOR')
             u.check('lines reset','lines: false'); u.gutter(False)
             u.check('lines on','lines: true'); u.replace('/new','new'); u.gutter(False,visible=False); u.check('config','temporary: empty')
@@ -122,7 +125,8 @@ def main():
             u.check('lines on','lines: true'); put(local,'{not JSON'); corrupt=frozen(); u.replace('/reload','reload')
             u.gutter(True); u.check('config','last known good retained','invalid JSON','code.lineNumbers = true [temporary]'); assert corrupt == frozen()
         with app() as u:
-            u.gutter(False,fork=False); u.check('config','invalid; native only','Not applied'); u.check('on','native only'); u.gutter(False,fork=False)
+            u.gutter(False,fork=False); u.check('config','invalid; native only','Not applied'); u.check('on','native only','body owner: Unknown','display preferences: not applied; other output Unknown',
+                                                                                         'mermaid path (last observed slot): unknown'); u.gutter(False,fork=False)
             put(local,dict(schemaVersion=99)); u.replace('/reload','reload'); u.check('doctor','expected version 1','invalid config; native fallback')
             put(local,dict(schemaVersion=1,enabled=False,code={'lineNumbers':False})); u.replace('/reload','reload'); u.gutter(False,fork=False)
             u.check('on','body hook: attached'); u.gutter(False); u.check('lines on','lines: true'); u.gutter(True)
@@ -133,7 +137,7 @@ def main():
             prefs['packages'].insert(0,str(a.upstream)); pp.write_text(json.dumps(prefs))
             put(local,dict(schemaVersion=1,enabled=True,code={'lineNumbers':True}))
             with app() as u:
-                u.check('config','enabled = true [local]'); u.check('doctor','original command registered')
+                u.check('config','enabled = true [local]'); u.check('doctor','original command registered','original command: true','body owner: Unknown')
                 u.check('on','original command registered'); assert not u.view()['fork']
             print('PASS local enabled=true and temporary on cannot bypass original ownership')
 

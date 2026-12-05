@@ -39,7 +39,7 @@ export default function screenWitness(pi: ExtensionAPI) {
 			for (const [y, row] of (tui.previousScreen ?? []).entries()) {
 				const line = stripTerminalSequences(row) as string;
 				if (configLab && line.includes("├─────────┼───────────────────────┼──────┤")) gridRules++;
-				if (configLab && /(?:pi-body-render 0\.|config: v1|body hook:|body owner:|shared: |local: |temporary: |enabled = |code\.lineNumbers = |table\.[\w.]+ = |math\.mode = |mermaid\.fallback = |Pi markdown\.mermaid:|mermaid path \(last observed slot\):|context sanitizer:|C=A verified in recorded)/.test(line)) diagnostics.push(line.trim());
+				if (configLab && /(?:pi-body-render 0\.|config: v1|body hook:|body owner:|shared: |local: |temporary: |enabled = |code\.lineNumbers = |table\.[\w.]+ = |math\.mode = |mermaid\.fallback = |source: |original command:|theme: |display preferences:|table: rows=|table header:|MathJax:|block cache:|optional backends:|other UI \/ Zentui|Pi markdown\.mermaid:|mermaid path \(last observed slot\):|context sanitizer:|C=A verified in recorded)/.test(line)) diagnostics.push(line.trim());
 				const hit = (name: string, text: string, start = 0) => {
 					const i = line.indexOf(text, start);
 					if (i >= 0) hits[name] = [visibleWidth(line.slice(0, i)) + 1, y + 1, visibleWidth(text)];

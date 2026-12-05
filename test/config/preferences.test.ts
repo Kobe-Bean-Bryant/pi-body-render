@@ -88,6 +88,16 @@ test('invalid cold config: no partial merge, no temporary bypass, no raw parser 
   rmSync(local); mkdirSync(local); assert(!start().usable);
 });
 
+test('doctor locates invalid content without quoting it, including nested table roles', t => {
+  const {local,start,write}=lab(t);
+  writeFileSync(local,'{\n  "private-fixture": true,\n}');
+  const syntax=start().lines().join('\n'); assert.match(syntax,/invalid JSON at (line 3, column 1|offset \d+)/);
+  assert(!syntax.includes('private-fixture'));
+  write(local,{schemaVersion:1,table:{colors:{headerText:'private-fixture'}}});
+  const semantic=start().lines().join('\n'); assert.match(semantic,/\$\.table\.colors\.headerText: expected/);
+  assert(!semantic.includes('private-fixture')); assert(semantic.includes('table.colors.headerText = Not applied [none]'));
+});
+
 test('warm reload failure retains the whole last good snapshot, valid reload clears temp', t => {
   const {shared,local,start,write} = lab(t); write(shared,{schemaVersion:1,math:{mode:'final'}}); let p=start();
   p.set('code.lineNumbers',false); p.end('reload'); write(shared,{schemaVersion:1,math:{mode:'off'}}); write(local,{schemaVersion:4});

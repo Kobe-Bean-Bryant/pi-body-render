@@ -201,8 +201,8 @@ async function runTui(group, entry, f) {
   const overlay = group === 'C' && peers.length > 0;
   const paths = overlay ? [join(agent, 'body-render.json'), join(agent, 'body-render.local.json')] : [];
   if (overlay) {
-    json(paths[0], {schemaVersion:1, code:{lineNumbers:true}, math:{mode:'streaming'}});
-    json(paths[1], {schemaVersion:1, code:{lineNumbers:false}}); paths.forEach(p => chmodSync(p,0o444));
+    json(paths[0], {schemaVersion:1, code:{lineNumbers:true}, math:{mode:'streaming'}, table:{rowRules:'none'}, mermaid:{fallback:false}});
+    json(paths[1], {schemaVersion:1, code:{lineNumbers:false}, table:{rowRules:'between',paddingX:2,colors:{headerBg:'none'}}}); paths.forEach(p => chmodSync(p,0o444));
   }
   const stamps = () => paths.map(p => [read(p), statSync(p).mtimeMs, statSync(p).mode]);
   const original = stamps();

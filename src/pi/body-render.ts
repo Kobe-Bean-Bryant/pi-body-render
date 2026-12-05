@@ -18,7 +18,7 @@ import { clearFormulaCache, createMathRenderer } from "./formula.ts";
 import { nativePolicy, type MermaidPath } from "./mermaid-path.ts";
 import { mermaidEngine } from "./mermaid.ts";
 import { cacheStats, clearBlockCache, RichMarkdown } from "./rich-markdown.ts";
-import { setHostDirectory } from "./runtime.ts";
+import { offline, setHostDirectory } from "./runtime.ts";
 
 const entry = fileURLToPath(import.meta.url);
 const version = (() => {
@@ -146,20 +146,33 @@ export default function bodyRender(pi: ExtensionAPI): void {
 			const caps = getCapabilities();
 			terminal = `${tui.mode}; protocol=${caps.images === null ? "none" : caps.images ?? "Unknown"}; truecolor=${caps.trueColor ?? "Unknown"}`;
 		} catch {}
+		const grid = prefs.tableDisplay();
+		const target = attached ? "applied to fork lease" : "not applied; other output Unknown";
+		const owner = attached && body.rendered ? "pi-body-render (observed) on this lease"
+			: attached ? "Unknown (attached; no rich render observed)"
+			: body.upstream ? "Unknown (original marker observed)" : "Unknown (fork inactive)";
+		const images = attached && visuals.ready(), mathReady = mathjaxReady();
+		const formula = !attached ? "fork inactive" : state.math === "off" ? "off by preference"
+			: !images || !mathReady ? "text fallback" : `eligible (${state.math}); display Unknown`;
 		return [
 			`pi-body-render ${version} | Pi ${Host.VERSION ?? "Unknown"}`,
-			`source: ${reg.source} | mode: ${ctx.mode ?? "Unknown"}`,
+			`source: ${reg.source} | entry: src/pi/body-render.ts | mode: ${ctx.mode ?? "Unknown"}`,
 			`body hook: ${attached ? "attached" : "not attached"} | reason: ${body.reason}`,
-			`body owner: ${attached ? (body.rendered ? "pi-body-render (observed)" : "pi-body-render (render Not verified)") : body.upstream ? "original marker observed; output Not verified" : "Not verified (fork inactive)"}`,
+			`body owner: ${owner}`,
 			`original command: ${reg.original ?? "Unknown"} | original marker: ${body.upstream ?? "Unknown"}`,
 			`fork commands: ${reg.count ?? "Unknown"} | other fork lease: ${body.duplicate ?? "Unknown"}`,
 			`theme: ${theme} | terminal: ${terminal}`,
-			`images: ${visuals.ready() ? visuals.mode + " (adapter; physical display Not verified)" : visuals.note === "installed" ? "displaced; Unicode" : visuals.note}`,
+			`images: ${images ? visuals.mode + " (adapter; physical display Not verified)" : visuals.note === "installed" ? "displaced; Unicode" : visuals.note}`,
+			`display preferences: ${target} | enabled=${prefs.value("enabled") ?? "Not applied"}`,
 			...(detailed ? prefs.lines() : [`config: v1 ${prefs.health} | lines: ${prefs.value("code.lineNumbers") ?? "Not applied"} | math: ${prefs.value("math.mode") ?? "Not applied"} | mermaid fallback enabled: ${prefs.value("mermaid.fallback") ?? "Not applied"}`]),
-			`MathJax: ${mathjaxReady() ? "ready" : "Not verified"}`,
+			`table: ${grid ? `rows=${grid.rowRules} paddingX=${grid.paddingX} | border=${grid.border} rowRule=${grid.rowRule}` : "Not applied"}`,
+			...(grid ? [`table header: text=${grid.headerText} bg=${grid.headerBg} (Pi theme roles)`] : []),
+			`MathJax: ${mathReady ? "ready" : "not ready"} | formula images: ${formula}`,
 			`Pi markdown.mermaid: ${native.mode} (${native.basis}) | fallback loader: ${mermaidEngine().state}`,
 			`mermaid path (last observed slot): ${paths.join(" + ") || "unknown"} | host engine: Unknown`,
-			`block cache: ${cacheStats.hits} hits / ${cacheStats.misses} misses`,
+			`block cache: generation ${state.version} | ${cacheStats.hits} hits / ${cacheStats.misses} misses`,
+			...(detailed ? [`optional backends: ${offline() ? "offline veto (no npm/font downloads or external TeX)" : "normal; optional downloads depend on backend settings"}`,
+				"other UI / Zentui component ownership: Unknown (not inspected)"] : []),
 			"context sanitizer: not registered",
 			"C=A verified in recorded macOS Pi 1.8.0 loopback RPC/fullscreen PTY fixtures only; this session/other hosts Not verified",
 		].join("\n");

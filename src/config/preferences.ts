@@ -66,7 +66,12 @@ function readLayer(path: string, schema: Rule): Layer {
 		if (!st.isFile() || st.size > 64 * 1024) return { path, state: 'invalid', issue: 'expected regular JSON file, at most 64 KiB' };
 		const raw = readFileSync(path, 'utf8');
 		try { doc = JSON.parse(raw.replace(/^\uFEFF/, '')); }
-		catch { return { path, state: 'invalid', issue: 'invalid JSON' }; } // never echo parser input
+		catch (e) {
+			// V8 can quote the user's input. Only carry numeric coordinates, never its message.
+			const loc = / at position (\d+)(?: \(line (\d+) column (\d+)\))?$/.exec((e as Error).message);
+			const where = loc?.[2] ? ` at line ${loc[2]}, column ${loc[3]}` : loc ? ` at offset ${loc[1]}` : '';
+			return { path, state: 'invalid', issue: 'invalid JSON' + where };
+		}
 	} catch (e) {
 		return (e as NodeJS.ErrnoException).code === 'ENOENT' ? { path, state: 'missing' } : { path, state: 'invalid', issue: 'file unreadable' };
 	}

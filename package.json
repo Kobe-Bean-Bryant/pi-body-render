@@ -1,7 +1,7 @@
 {
   "name": "pi-body-render",
-  "version": "0.1.0-p1.0",
-  "description": "Assistant-body renderer for Pi, derived from pi-better-render. P1 display configuration preview.",
+  "version": "0.1.0-p4.0",
+  "description": "Assistant-body renderer for Pi, derived from pi-better-render. P4 display configuration and diagnostics preview.",
   "keywords": [
     "pi-package",
     "pi",

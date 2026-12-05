@@ -23,7 +23,8 @@ function diagramId(renderer?: DiagramRenderer): number {
 	return diagramIds.get(renderer)!;
 }
 const blockCache = new Map<string, RenderedBlock>();
-const byToken = new WeakMap<object, { context: string; block: RenderedBlock }>();
+type TokenEntry = { context: string; block: RenderedBlock };
+let byToken = new WeakMap<object, TokenEntry>();
 
 export const cacheStats = { hits: 0, misses: 0 };
 
@@ -46,7 +47,7 @@ function cached(key: string, compute: () => RenderedBlock): RenderedBlock {
 }
 
 export function clearBlockCache(): void {
-	blockCache.clear();
+	blockCache.clear(); byToken = new WeakMap();
 	cacheStats.hits = 0;
 	cacheStats.misses = 0;
 }

@@ -93,6 +93,7 @@ if [[ -n $ref ]]; then
   fi
   step fork-installer lab_run '(deny network*)' npm run test:installer
   step fork-pack lab_run '(deny network*)' npm run check:pack
+  step fork-bench lab_run '(deny network*)' npm run bench
   step fork-tarball lab_run '(deny network*)' env npm_config_offline=true node tools/verify-pi-tarball.mjs
   cd "$lab/fork-prod"
   step fork-prod-deps lab_run '(deny network*)' npm install --offline --omit=dev --legacy-peer-deps --no-audit --no-fund

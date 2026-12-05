@@ -51,6 +51,10 @@ const glyph = rasterize({ tex: "\\\\mathfrak{g}", display: false, color: "#fffff
 assert.ok(glyph.base64.startsWith("iVBORw0KGgo"), "on-demand glyph data (vendor/newcm-dynamic)");
 const lines = renderMarkdown("| 方法 | 复杂度 |\\n| --- | --- |\\n| 快速排序 | O(n log n) |", 60, { style: plainStyle(), math: noMath, streaming: false });
 assert.ok(lines.some((l) => l.includes("快速排序")) && lines[0].startsWith("╭"), "CJK table");
+assert.equal(prefs.tableDisplay().rowRules,"between");
+const grid = renderMarkdown("| 名称 | n |\\n|---|---|\\n| 中文 | 1 |\\n| 👩‍💻 | 2 |", 40,
+  {style:plainStyle(), math:noMath, streaming:false, table:prefs.tableDisplay()});
+assert.equal(grid.filter(l=>l.startsWith("├")).length,2,"packed default grid: header and data rule");
 console.log("tarball renders: formula " + image.columns + "x" + image.rows + " cells, table " + lines.length + " lines");
 `,
 	);

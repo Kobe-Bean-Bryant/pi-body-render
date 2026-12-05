@@ -14,4 +14,6 @@ Platform-specific observations are not universal compatibility promises.
 
 **P3** — Native Mermaid first. Observe actual transform/fallback/source boundaries, respect off/final/streaming and disable optional network backends offline. Do not infer a specific host engine.
 
+**P4** — Diagnostics separate an attached lease, an observed render and unknown ownership. Record effective preferences and their provenance. Typecheck, package/production PNG and the isolated RPC/fullscreen regression gates passed on macOS arm64 / Pi 1.8.0.
+
 See the architecture, configuration and model-isolation documents for the contracts and gates.

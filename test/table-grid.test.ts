@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { visibleWidth } from "@earendil-works/pi-tui";
 import { noMath, type TableDisplay } from "../src/core/render/context.ts";
-import { cacheStats, renderMarkdown } from "../src/core/render/markdown.ts";
+import { cacheStats, clearBlockCache, renderMarkdown } from "../src/core/render/markdown.ts";
 import { createStyle, plainStyle, type Style } from "../src/core/style.ts";
 import { darkTheme } from "./theme.ts";
 
@@ -60,6 +60,13 @@ test("soft-wrapped CJK, ANSI, Emoji and inline path: every vertical meets the sa
 	}
 	// With legacy roles and no row rule, preserve even the original ANSI sequences.
 	assert.deepEqual(render(none,35,src,style),render(undefined,35,src,style));
+});
+
+test("clearing the block cache also invalidates the incremental lexer's token-identity fast path", () => {
+	const source=md+"\n\nsecond\n\nthird";
+	render(grid,55,source); clearBlockCache();
+	render(grid,55,source+"!");
+	assert.equal(cacheStats.hits,0); assert.equal(cacheStats.misses,3);
 });
 
 test("independent grid padding and Pi theme roles; cached old preferences cannot repaint the new grid", () => {

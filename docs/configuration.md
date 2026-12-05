@@ -15,15 +15,22 @@ agent-dir 来自 Pi 的 `getAgentDir()`，默认 `~/.pi/agent`（Windows 为 `%U
 
 ### 实例
 
-共享，打开行号，公式在消息结束时成像，仅让宿主尝试 Mermaid：
+共享实例：行号开、行间线开、流式公式、仅让宿主尝试 Mermaid。所有颜色值都是受支持的角色，不是新主题：
 
 ```json
 {
   "schemaVersion": 1,
   "enabled": true,
   "code": { "lineNumbers": true },
-  "table": { "rowRules": "between", "paddingX": 1 },
-  "math": { "mode": "final" },
+  "table": {
+    "rowRules": "between",
+    "paddingX": 1,
+    "colors": {
+      "border": "mdCodeBlockBorder", "rowRule": "mdHr",
+      "headerText": "mdHeading", "headerBg": "selectedBg"
+    }
+  },
+  "math": { "mode": "streaming" },
   "mermaid": { "fallback": false }
 }
 ```
@@ -57,7 +64,8 @@ agent-dir 来自 Pi 的 `getAgentDir()`，默认 `~/.pi/agent`（Windows 为 `%U
 ## 命令与诊断
 
 - `/body-render config`：上次读取的两个路径、各层是否合法/缺失，临时覆盖列表及每个值的来源。不是写盘或隐式重新读取。
-- `/body-render status`：实际正文所有权、精简有效值、终端与模型隔离的已测范围；`doctor` 再列出完整配置来源、具体错误及降级原因。
+- `/body-render status`：插件版本和已核验来源、当前主题、正文方法是否挂接与是否观察过富正文、代码/表格/数学有效偏好、图像协议与实际适配、原生 Mermaid 策略及最近路径、缓存代次与模型隔离已测范围。**有偏好不等于已接管**；inactive 时只列目标值，其他所有者输出 Unknown。
+- `/body-render doctor`：同一运行报告加上逐叶来源、文件路径/错误、缓存及后端离线限制。语法错误只取解析器提供的数值坐标，字段错误只定位到受信 Schema 路径，不回显原文件或后端 stderr。识别不到实际所有权即 Unknown，不扫描 Zentui 开关，也不把协议可用说成物理屏幕已经出图。
 - `lines on/off/reset`（前缀均为 `/body-render`）：显式临时覆盖/删除行号覆盖。reset **不是**写回产品默认，而是露出下层有效值。`lines` 仍可切换。`on/off`、`math:streaming|final|off`、`mermaid` 也都是临时偏好；`clear-cache` 不改 JSON。
 - `rows none/between/reset`：仅在内存切换行间线或恢复下层设置。留白和颜色按 JSON 逐叶覆盖，不在命令里另建调色板。网格装不下仍用 P1 的卡片，不在卡片内加线或网格底色。
 - 修改有效偏好会推进渲染代次并重画，不复用旧行号边栏与按钮几何。无论哪一层设为 enabled，都不能越过原版/重复实例互斥、宿主方法检查、图像/选区能力检查或模型隔离边界。
@@ -71,4 +79,4 @@ agent-dir 来自 Pi 的 `getAgentDir()`，默认 `~/.pi/agent`（Windows 为 `%U
 | 成功 /reload | 以新快照整体替换，哪怕两份文件未变 | 清空 |
 | 失败 /reload | **整笔拒绝**，不混用“一半新、一半旧”。有上次有效快照则保持原先实际显示；冷启动无有效快照则不挂接 | 失败的 reload 保留上次有效临时值；冷无效时 on 也不能强开 |
 
-Pi 会在 reload/会话替换时重建扩展实例；仅在替换事件做一次性、按包入口与 agent-dir 隔离的内存交接，只传已验证的显示标量/来源，不传消息或原文件。quit/重启不做磁盘恢复。doctor 对无效文件显示其状态，保留旧值时明确标为 **last known good**；修正外部 JSON 后执行 Pi 的 `/reload`。插件不创建、迁移或修复用户 JSON。
+Pi 会在 reload/会话替换时重建扩展实例；仅在替换事件做一次性、按包入口与 agent-dir 隔离的内存交接，只传已验证的显示标量/来源，不传消息或原文件。若一次跨构建热更新带来的旧快照缺少新叶键，它不算完整的 last known good；磁盘也无效时退回宿主，不拼凑半份配置。旧**合法** v1 JSON 不受影响，新键从 defaults 补齐。quit/重启不做磁盘恢复。doctor 对无效文件显示其状态，保留旧值时明确标为 **last known good**；修正外部 JSON 后执行 Pi 的 `/reload`。插件不创建、迁移或修复用户 JSON。
