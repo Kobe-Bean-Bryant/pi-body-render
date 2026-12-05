@@ -16,4 +16,6 @@ Platform-specific observations are not universal compatibility promises.
 
 **P4** — Diagnostics separate an attached lease, an observed render and unknown ownership. Record effective preferences and their provenance. Typecheck, package/production PNG and the isolated RPC/fullscreen regression gates passed on macOS arm64 / Pi 1.8.0.
 
+**P5** — Fixed synthetic Markdown for native/fork visual comparison and real SSE over loopback. The reported macOS pilot checks covered single ownership, theme, line numbers, row rules, math and host-transformed colored Mermaid. Physical clipboard cases and Windows remain separate.
+
 See the architecture, configuration and model-isolation documents for the contracts and gates.

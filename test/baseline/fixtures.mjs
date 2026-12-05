@@ -40,9 +40,14 @@ export function fixture(cwd, dirty) {
       content: [text(value("toolResult", dirty))], isError: false, timestamp: now },
     assistant([text("closed historical tool exchange")]),
   ];
+  return { messages, seed: sessionSeed(cwd, messages), prompt: value("current", dirty) };
+}
+
+// Shared with the real-terminal lab: a synthetic, connected v3 history, never a user transcript.
+export function sessionSeed(cwd, messages) {
   const timestamp = new Date(now).toISOString();
   const entries = [{ type: "session", version: 3, id: "00000000-0000-4000-8000-000000000001", timestamp, cwd },
     ...messages.map((message, i) => ({ type: "message", id: String(i + 1).padStart(8, "0"),
       parentId: i ? String(i).padStart(8, "0") : null, timestamp, message }))];
-  return { messages, seed: entries.map(e => JSON.stringify(e)).join("\n") + "\n", prompt: value("current", dirty) };
+  return entries.map(e => JSON.stringify(e)).join("\n") + "\n";
 }

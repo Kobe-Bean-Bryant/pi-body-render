@@ -2,7 +2,7 @@
 
 Pi 交互界面的**助手普通正文**渲染项目，基于 [pi-better-render](https://github.com/JeffeyChou/pi-better-render) 的完整 Git 历史。保留流式 Markdown、代码、表格和公式的成熟实现；将来由 Pi 自己安装 Git 包，dotfiles 只声明来源及个人偏好。
 
-**状态：本地 P4 候选，等待视觉验收；未发布、未部署。** 私有清单 `pi-body-render@0.1.0-p4.0` 只导出 `src/pi/body-render.ts`。正式 Pi 继续用原版；仓库保留的上游 Claude 模块与安装器不是 Fork 的安装入口。源自 Jiefeng Zhou 的原版实现，许可证保持原样。
+**状态：macOS 完整预览已获用户基本认可，进入本地分发验证；未发布、未部署。** 私有清单 `pi-body-render@0.1.0-p4.0` 只导出 `src/pi/body-render.ts`。正式 Pi 继续用原版；仓库保留的上游 Claude 模块与安装器不是 Fork 的安装入口。源自 Jiefeng Zhou 的原版实现，许可证保持原样。
 
 - 隔离 TUI：`/body-render doctor` 查看宿主、来源和所有权；`status` 同样可读，`on/off` 申请/释放正文适配。保留 `lines`、`mermaid`、`math:streaming|final|off`、`clear-cache`。行号默认开启；`config` 查看逐字段来源，`lines on/off/reset` 临时覆盖/恢复下层值，不写持久文件。
 - 表格默认在逻辑数据行之间加线；`/body-render rows none` 临时恢复 P1 的无行间线布局，`rows reset` 恢复下层配置。留白和颜色可引用 Pi 主题角色；窄屏仍是卡片。
@@ -18,7 +18,9 @@ Pi 交互界面的**助手普通正文**渲染项目，基于 [pi-better-render]
 | 模拟 Provider 的 A/B/C 对照及 C=A 门槛 | [模型隔离](docs/model-isolation.md) |
 | 给维护者与代理的操作边界 | [AGENTS.md](AGENTS.md) |
 
-**真终端临时体验（macOS，不安装到 Pi）：** 在开发仓执行下行，把参数换成之前隔离实验的热 npm 缓存。它导出当前已提交 HEAD，只在一个新的临时目录离线装生产依赖、回放合成正文，未读取正式 Pi 配置/会话。可看窄屏、代码、表格、公式与 Mermaid，用 `/body-render status`、`/body-render doctor` 或 `/body-render config` 查看状态；空输入框按 Ctrl+D 退出，临时目录随之清理。不需要登录，不要发送 prompt；不加载 Zentui，不测试同伴的所有权。
+**P5 完整使用验收：** 在常用终端运行 `node test/p5/visual.mjs --public-cache "$BASELINE_PUBLIC_CACHE" --snapshot "$SNAPSHOT"`。加载当前主题、Zentui、FFF、Web、Preview 和 Codemode，排除原版；输入 REPLAY 从本地模拟传输流式重放同一份校样。见 [Mac/Windows 操作、真实剪贴板与判据](docs/p5-visual.md) 和 [P6 部署/回退清单（未执行）](docs/p6-deployment.md)。
+
+**P4 最小对照体验（macOS，不安装到 Pi，不加载同伴）：** 在开发仓执行下行，把参数换成之前隔离实验的热 npm 缓存。它导出当前已提交 HEAD，只在一个新的临时目录离线装生产依赖、回放合成正文，未读取正式 Pi 配置/会话。可看窄屏、代码、表格、公式与 Mermaid，用 `/body-render status`、`/body-render doctor` 或 `/body-render config` 查看状态；空输入框按 Ctrl+D 退出，临时目录随之清理。不需要登录，不要发送 prompt；不加载 Zentui，不测试同伴的所有权。
 
 ```sh
 python3 -B test/baseline/visual-macos.py --public-cache "$BASELINE_PUBLIC_CACHE"
