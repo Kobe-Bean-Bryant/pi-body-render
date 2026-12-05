@@ -20,7 +20,12 @@ def main():
     os.close(s); screen=Screen(m,None)
     try:
         screen.wait(lambda:'P5-END' in screen.plain(),'restored synthetic history')
-        if mode=='invalid':
+        if mode=='conflict':
+            doc=screen.doctor('original command registered')
+            for line in ('body hook: not attached','body owner: Unknown','original command: true','fork commands: 1'):
+                assert line in doc,line
+            assert '▍ P5-END' in screen.plain(), 'upstream did not retain rich rendering'
+        elif mode=='invalid':
             doc=screen.doctor('invalid; native only')
             for line in ('body hook: not attached','$.table.paddingX: expected','Not applied'):
                 assert line in doc, line

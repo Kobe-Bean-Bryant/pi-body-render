@@ -2,11 +2,11 @@
 
 A personally maintained Pi extension for **ordinary assistant message bodies** in the interactive terminal. It is derived from [Jiefeng Zhou’s pi-better-render](https://github.com/JeffeyChou/pi-better-render), based on [v0.6.0](https://github.com/JeffeyChou/pi-better-render/tree/v0.6.0). The upstream renderer and MIT copyright are retained.
 
-**Status: macOS pilot candidate, not a stable cross-platform release.** Local Git Package installation, update and rollback have been tested. The public branch is not yet published; the commands below describe the intended source, not a completed remote install.
+**Status: macOS pilot candidate, not a stable cross-platform release.** Use the explicit pilot branch. Windows hardware and remaining physical terminal interactions have separate acceptance gates.
 
-## Install with Pi (after publication)
+## Install with Pi
 
-Use the floating Git branch rather than npm or the inherited upstream installer. No GitHub login should be needed to read a public repository over HTTPS. Git and the npm registry still need to be reachable on a cold machine.
+Use the floating Git branch rather than npm or the inherited upstream installer. Anonymous HTTPS is the intended installation path; a GitHub login on the consuming device is not required. Git and the npm registry still need to be reachable on a cold machine.
 
 ```sh
 pi install git:github.com/Kobe-Bean-Bryant/pi-body-render@mac-pilot
@@ -52,7 +52,7 @@ Use `/body-render status` for actual attachment, `/body-render config` for value
 
 The entry registers UI lifecycle handlers and one UI command, **no context sanitizer, model tool, prompt or skill**. Display data and copy targets are separate from messages. In the tested **macOS arm64 / Pi 1.8.0** synthetic fixtures, with and without the tested companion set, the parsed loopback provider requests with the fork (**C**) equalled those with **no body plugin** (**A**), including marked inputs and tested clipboard round trips. This is not a guarantee about every provider, terminal, plugin combination or future Pi version. See the [isolation protocol](docs/model-isolation.md) and [compatibility checks](docs/compatibility-and-release.md).
 
-A macOS fullscreen visual review passed the reported checks. Windows hardware, all physical clipboard/image interactions and hosted distribution are separate gates. This personal open-source project does not promise support for every platform or Pi version.
+A macOS fullscreen visual review passed the reported checks. Windows hardware and complete physical clipboard/image coverage are not signed off. For the scope of package verification, see the [release gate](docs/p6-deployment.md). This personal open-source project does not promise support for every platform or Pi version.
 
 ## License and attribution
 
