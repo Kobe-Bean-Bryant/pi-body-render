@@ -93,8 +93,14 @@ def main():
         assert s.records()[-1]['reason'] == 'reload'
         # Draw again after restoration/reload; coordinates come from the real screen.
         s.wait(lambda: ('image' if rich else 'literal') in locate()['hits'], 'post-reload formula')
+        if env.get('BODY_WIRE_OVERLAY') == '1':
+            assert locate()['numbered'] is False, 'local override after reload'
+            s.send('/body-render lines on'); s.wait(lambda: locate().get('numbered') is True, 'live temporary gutter')
+        if group == 'C': assert locate()['numbered'] is True, 'expected a visible numbered code line before Copy'
         copied_code = copy('button' if rich else 'code', code, rich)
         copied_formula = copy('image' if rich else 'literal', formula)
+        if env.get('BODY_WIRE_OVERLAY') == '1':
+            s.send('/body-render lines reset'); s.wait(lambda: locate().get('numbered') is False, 'reset to disk')
         paste(copied_code + ' | ' + copied_formula)
         s.wait(lambda: reply_saved('fixture reply'), 'second request after clipboard paste')
         memory = agent / 'wire-memory'

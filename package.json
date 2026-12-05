@@ -1,7 +1,7 @@
 {
   "name": "pi-body-render",
-  "version": "0.1.0-p0.0",
-  "description": "Assistant-body renderer for Pi, derived from pi-better-render. P0 compatibility preview.",
+  "version": "0.1.0-p1.0",
+  "description": "Assistant-body renderer for Pi, derived from pi-better-render. P1 display configuration preview.",
   "keywords": [
     "pi-package",
     "pi",
@@ -19,6 +19,8 @@
   "files": [
     "src/core",
     "src/pi",
+    "src/config",
+    "schemas",
     "vendor",
     "README.md",
     "LICENSE"
@@ -38,6 +40,7 @@
     "build": "node tools/bundle-mathjax.mjs && node tools/build-claude.mjs",
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test test/*.test.ts",
+    "test:config": "node --import tsx --test test/config/*.test.ts",
     "test:p0": "node --import tsx --test test/p0/*.test.ts",
     "test:claude": "claude plugin validate . && claude plugin test plugins/claude",
     "test:installer": "npm --prefix packages/better-render test",

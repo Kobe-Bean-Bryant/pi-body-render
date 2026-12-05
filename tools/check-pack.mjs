@@ -31,7 +31,7 @@ function packList(dir) {
 	const has = (path) => files.includes(path);
 	for (const entry of manifest.pi.extensions) if (!has(normalize(entry))) fail(`pi: extension entry ${entry} is not in the tarball`);
 	if (!has(normalize(manifest.main))) fail(`pi: main ${manifest.main} is not in the tarball`);
-	for (const asset of ["vendor/mathjax.cjs", "vendor/LICENSE", "vendor/newcm-dynamic/latin.cjs", "LICENSE", "README.md", "package.json"]) {
+	for (const asset of ["src/config/defaults.json", "schemas/body-render.v1.schema.json", "vendor/mathjax.cjs", "vendor/LICENSE", "vendor/newcm-dynamic/latin.cjs", "LICENSE", "README.md", "package.json"]) {
 		if (!has(asset)) fail(`pi: runtime asset ${asset} is missing`);
 	}
 	for (const file of files) {

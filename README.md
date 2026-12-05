@@ -2,16 +2,16 @@
 
 Pi 交互界面的**助手普通正文**渲染项目，基于 [pi-better-render](https://github.com/JeffeyChou/pi-better-render) 的完整 Git 历史。保留流式 Markdown、代码、表格和公式的成熟实现；将来由 Pi 自己安装 Git 包，dotfiles 只声明来源及个人偏好。
 
-**状态：本地 P0 兼容候选，未发布、未部署。** 私有清单 `pi-body-render@0.1.0-p0.0` 只导出 `src/pi/body-render.ts`。正式 Pi 继续用原版；仓库保留的上游 Claude 模块与安装器不是 Fork 的安装入口。源自 Jiefeng Zhou 的原版实现，许可证保持原样。
+**状态：本地 P1 候选，未发布、未部署。** 私有清单 `pi-body-render@0.1.0-p1.0` 只导出 `src/pi/body-render.ts`。正式 Pi 继续用原版；仓库保留的上游 Claude 模块与安装器不是 Fork 的安装入口。源自 Jiefeng Zhou 的原版实现，许可证保持原样。
 
-- 隔离 TUI：`/body-render doctor` 查看宿主、来源和所有权；`status` 同样可读，`on/off` 申请/释放正文适配。保留 `lines`、`mermaid`、`math:streaming|final|off`、`clear-cache`。行号仍默认关闭；开关不写持久文件。
+- 隔离 TUI：`/body-render doctor` 查看宿主、来源和所有权；`status` 同样可读，`on/off` 申请/释放正文适配。保留 `lines`、`mermaid`、`math:streaming|final|off`、`clear-cache`。行号默认开启；`config` 查看逐字段来源，`lines on/off/reset` 临时覆盖/恢复下层值，不写持久文件。
 - 发现原版、重复声明、陌生包装或缺少预期的正文槽位时让位。见 [实际探测与退化](docs/architecture.md)。
 - **P0.5：不再注册 Context Hook。** macOS Pi 1.8.0 的合成 RPC 及实际全屏 PTY / loopback 请求中，普通与带图像标记的 C 均等于 A；保留原版 B 作为阳性对照。这不是所有终端/Provider 的保证。
 
 | 想了解什么 | 权威位置 |
 |---|---|
 | 显示边界、宿主兼容层 | [架构](docs/architecture.md) |
-| 持久化 JSON、优先级及迁移设计 | [配置契约](docs/configuration.md)（尚未实现） |
+| 持久化 JSON、优先级及迁移设计 | [v1 配置契约与实例](docs/configuration.md) |
 | 上游版本锚点、测试结果、P0–P6、双平台放行条件 | [兼容与发布](docs/compatibility-and-release.md) |
 | 模拟 Provider 的 A/B 对照，未来的 C 门槛 | [模型隔离](docs/model-isolation.md) |
 | 给维护者与代理的操作边界 | [AGENTS.md](AGENTS.md) |

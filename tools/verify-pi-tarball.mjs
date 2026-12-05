@@ -40,6 +40,9 @@ import { loadMathJaxSync, mathjaxBundled, rasterize } from ${at("src/core/math/m
 import { renderMarkdown } from ${at("src/core/render/markdown.ts")};
 import { noMath } from ${at("src/core/render/context.ts")};
 import { plainStyle } from ${at("src/core/style.ts")};
+const { Preferences } = await import(${at("src/config/preferences.ts")});
+const prefs = new Preferences("packed-fixture"); prefs.start(${JSON.stringify(work)}, "startup");
+assert.equal(prefs.health, "valid"); assert.equal(prefs.value("code.lineNumbers"), true, "packed schema + defaults");
 loadMathJaxSync();
 assert.equal(mathjaxBundled(), true, "MathJax should come from vendor/mathjax.cjs");
 const image = rasterize({ tex: "\\\\int_0^1 x^2\\\\,dx = \\\\frac{1}{3}", display: true, color: "#ffffff", cellWidth: 9, cellHeight: 19, maxColumns: 60, maxRows: 6 });

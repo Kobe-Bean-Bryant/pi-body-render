@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "enabled": true,
+  "code": {
+    "lineNumbers": true
+  },
+  "math": {
+    "mode": "streaming"
+  },
+  "mermaid": {
+    "fallback": true
+  }
+}

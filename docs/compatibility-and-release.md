@@ -8,4 +8,6 @@ Platform-specific observations are not universal compatibility promises.
 
 **P0.5** — Remove the product context hook, keep the upstream positive control in tests. Compare complete parsed requests, synthetic history and code/formula clipboard round trips; no cleaning on the request or paste path.
 
+**P1** — Schema v1: packaged defaults, shared, local and temporary display settings. File updates are transactional and read-only. Verify reload, reset, source attribution, invalid config and code-button integrity.
+
 See the architecture, configuration and model-isolation documents for the contracts and gates.

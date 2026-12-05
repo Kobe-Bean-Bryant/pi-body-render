@@ -71,9 +71,10 @@ if [[ -d $lab/peers ]]; then
   step wire-peers lab_run "$loop_policy" "${wire[@]}" --peers "$lab/peers" --visual "$lab/visual"
 fi
 # Opt-in P0 run on a committed tree (or an explicitly reviewed Git tree object).
-if [[ -n ${P0_CANDIDATE_REF:-} ]]; then
-  tree=$(git -C "$root" rev-parse --verify "${P0_CANDIDATE_REF}^{tree}")
-  printf 'P0 candidate tree %s\n' "$tree"
+ref=${BODY_CANDIDATE_REF:-${P0_CANDIDATE_REF:-}}
+if [[ -n $ref ]]; then
+  tree=$(git -C "$root" rev-parse --verify --end-of-options "${ref}^{tree}")
+  printf 'Body-render candidate tree %s\n' "$tree"
   for d in fork-dev fork-prod; do
     mkdir "$lab/$d"; git -C "$root" archive "$tree" | tar -xf - -C "$lab/$d"
   done
@@ -82,6 +83,14 @@ if [[ -n ${P0_CANDIDATE_REF:-} ]]; then
   step fork-render lab_run '(deny network*)' npm test
   step fork-types lab_run '(deny network*)' npm run typecheck
   step fork-p0 lab_run '(deny network*)' npm run test:p0
+  if [[ -f schemas/body-render.v1.schema.json ]]; then
+    if [[ -f $lab/peers/node_modules/ajv/dist/2020.js ]]; then
+      step fork-config lab_run '(deny network*)' env BODY_SCHEMA_AJV="$lab/peers/node_modules/ajv/dist/2020.js" npm run test:config
+    else
+      step fork-config lab_run '(deny network*)' npm run test:config
+      echo 'Independent Ajv check not verified without peer snapshot'
+    fi
+  fi
   step fork-installer lab_run '(deny network*)' npm run test:installer
   step fork-pack lab_run '(deny network*)' npm run check:pack
   step fork-tarball lab_run '(deny network*)' env npm_config_offline=true node tools/verify-pi-tarball.mjs
@@ -92,6 +101,11 @@ if [[ -n ${P0_CANDIDATE_REF:-} ]]; then
   if [[ -d $lab/peers ]]; then extra=(--peers "$lab/peers" --visual "$lab/visual"); fi
   common=(--pi "$pi" --upstream "$lab/prod" --candidate "$lab/fork-prod")
   step ownership lab_run '(deny network*)' python3 -Bu "$lab/fork-dev/test/p0/ownership-pty.py" "${common[@]}" ${extra[@]+"${extra[@]}"}
+  if [[ -f $lab/fork-dev/test/config/lifecycle-pty.py ]]; then
+    life=(python3 -Bu "$lab/fork-dev/test/config/lifecycle-pty.py" "${common[@]}")
+    step config-lifecycle lab_run '(deny network*)' "${life[@]}"
+    if [[ -d $lab/peers ]]; then step config-lifecycle-peers lab_run '(deny network*)' "${life[@]}" "${extra[@]}"; fi
+  fi
   wire_c=(node "$lab/fork-dev/test/baseline/wire.mjs" "${common[@]}")
   gate=0
   step wire-C lab_run "$loop_policy" "${wire_c[@]}" || gate=1

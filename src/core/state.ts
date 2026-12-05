@@ -7,7 +7,7 @@ export const state = {
 	math: "streaming" as MathMode,
 	/** Draw ```mermaid blocks as diagrams instead of showing their source. */
 	mermaid: true,
-	/** Show line numbers in code blocks. */
+	/** Host-neutral initial state (also used by the Claude adapter); Pi projects defaults.json before its first render. */
 	lineNumbers: false,
 	/** Bumped whenever something that affects rendered output changes (mode, theme, math engine loaded). */
 	version: 0,

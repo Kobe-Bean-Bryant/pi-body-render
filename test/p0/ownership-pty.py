@@ -64,7 +64,7 @@ class Screen:
 
 
 @contextmanager
-def app(root, opts, packages, *, pre=False, peers=False, image_mode=None):
+def app(root, opts, packages, *, pre=False, peers=False, image_mode=None, tui_mode='fullscreen'):
     agent, work, session, env = prepare(root, 'streaming')
     if image_mode:
         env['PI_BODY_RENDER_IMAGES'] = image_mode
@@ -83,7 +83,7 @@ def app(root, opts, packages, *, pre=False, peers=False, image_mode=None):
     m, s = pty.openpty(); fcntl.ioctl(s, termios.TIOCSWINSZ, struct.pack('HHHH', 65, 132, 0, 0))
     try:
         proc = subprocess.Popen([opts.pi, '--offline', '--agent-dir', agent, '--session', session, '--provider', 'lab',
-            '--model', 'paper', '--tui-mode', 'fullscreen', '-nc', '-ns', '-np'], cwd=work, env=env,
+            '--model', 'paper', '--tui-mode', tui_mode, '-nc', '-ns', '-np'], cwd=work, env=env,
             stdin=s, stdout=s, stderr=s, start_new_session=True)
     finally:
         os.close(s)
@@ -145,6 +145,10 @@ def main():
                 s.send('/body-render off'); released = s.checkpoint()
                 assert released['writerAtStart'] and released['selectionAtStart'] and released['native']
             print('PASS forced', mode, 'protocol bytes, Copy control, writer/selection restored (not physical display/clipboard)')
+        with app(root / 'regular', opts, [c, w], image_mode='placeholder', tui_mode='regular') as s:
+            s.doctor('terminal-owned selection; Unicode'); assert b'\x1b_Ga=T,f=100' not in s.buffer
+            assert s.checkpoint()['fork']
+        print('PASS regular: verified rich body but no image placeholders requiring unowned clipboard')
         twin = root / 'duplicate'; shutil.copytree(c, twin, symlinks=True)
         with app(root / 'dup', opts, [c, w, twin]) as s:
             mark = s.checkpoint(); names = [n for n in mark['commands'] if n.split(':')[0] == 'body-render']

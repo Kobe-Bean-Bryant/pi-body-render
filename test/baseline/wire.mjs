@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { spawn, execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, statSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -196,11 +196,22 @@ async function tuiStream(index, delta) {
   delta(liveTail);
 }
 async function runTui(group, entry, f) {
+  // Deliberately change ONLY C display preferences in the companion cohort.
+  // A, the original synthetic prompt, and the request oracle remain unchanged.
+  const overlay = group === 'C' && peers.length > 0;
+  const paths = overlay ? [join(agent, 'body-render.json'), join(agent, 'body-render.local.json')] : [];
+  if (overlay) {
+    json(paths[0], {schemaVersion:1, code:{lineNumbers:true}, math:{mode:'streaming'}});
+    json(paths[1], {schemaVersion:1, code:{lineNumbers:false}}); paths.forEach(p => chmodSync(p,0o444));
+  }
+  const stamps = () => paths.map(p => [read(p), statSync(p).mtimeMs, statSync(p).mode]);
+  const original = stamps();
   await new Promise((done, fail) => execFile('python3', ['-Bu', fileURLToPath(new URL('../isolation/turn-pty.py', import.meta.url)),
     pi, agent, session, group, entry ?? '', f.prompt, code, formula, String(peers.length)],
-  { cwd: work, env: { ...cleanEnv(), BODY_WIRE_IMAGE_MODE: f.prompt === value('current', true) ? 'placeholder' : 'direct' }, timeout: 75000 }, (err, out, diagnostics) => {
+  { cwd: work, env: { ...cleanEnv(), BODY_WIRE_OVERLAY: overlay ? '1' : '0', BODY_WIRE_IMAGE_MODE: f.prompt === value('current', true) ? 'placeholder' : 'direct' }, timeout: 75000 }, (err, out, diagnostics) => {
     if (err) fail(new Error('isolated TUI driver: ' + diagnostics.slice(-1600))); else { process.stdout.write(out); done(); }
   }));
+  assert.deepEqual(stamps(), original, 'display commands wrote persistent JSON');
   const journal = journalFor(f, [[f.prompt, livePrefix + liveTail], [pasted, reply]]);
   const hashes = read(session).trimEnd().split('\n').map(line => JSON.parse(line)).filter(e => e.type === 'message')
     .map(e => createHash('sha256').update(JSON.stringify(e.message)).digest('hex'));

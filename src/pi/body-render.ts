@@ -1,4 +1,5 @@
 /** Pi-only display entry. No message/context/provider hooks. */
+import { Preferences } from "../config/preferences.ts";
 import { readFileSync, realpathSync } from "node:fs";
 import { isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,7 +24,7 @@ const version = (() => {
 	try { return JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")).version ?? "Unknown"; }
 	catch { return "Unknown"; }
 })();
-const args = ["status", "doctor", "on", "off", "math:streaming", "math:final", "math:off", "lines", "mermaid", "clear-cache"];
+const args = ["status", "doctor", "config", "lines on", "lines off", "lines reset", "on", "off", "math:streaming", "math:final", "math:off", "lines", "mermaid", "clear-cache"];
 
 function registrations(pi: ExtensionAPI) {
 	try {
@@ -45,7 +46,8 @@ function dropCaches() {
 
 export default function bodyRender(pi: ExtensionAPI): void {
 	let ui: ExtensionContext["ui"] | undefined, tui: Tui | undefined;
-	let desired = true, session: object | undefined;
+	let session: object | undefined;
+	const prefs = new Preferences(entry);
 	const visuals = new VisualAdapter();
 	const body = new BodyAdapter(Host.AssistantMessageComponent, Markdown, () => {
 		visuals.stop(); setRenderRequester(undefined); dropCaches();
@@ -90,11 +92,15 @@ export default function bodyRender(pi: ExtensionAPI): void {
 		bumpVersion(); try { tui?.invalidate(); tui?.requestRender(); } catch { body.stop("redraw unavailable"); }
 	}
 	function activate(ctx: ExtensionContext): void {
-		if (!desired) { body.stop("disabled by command"); return; }
+		if (!prefs.value("enabled")) {
+			const redraw = body.attached(); body.stop(prefs.usable ? "disabled by display preference" : "invalid config; native fallback");
+			if (redraw) refresh();
+			return;
+		}
 		if (ctx.mode !== "tui" || !ctx.hasUI) { body.stop("not interactive TUI"); return; }
 		const reg = registrations(pi);
 		if (reg.block) { body.stop(reg.block); return; }
-		if (body.attached()) return;
+		if (body.attached()) { applyValues(); refresh(); return; }
 		if (body.upstream || body.duplicate) { body.stop(body.upstream ? "original marker detected" : "another fork owns prototype"); return; }
 		try {
 			tui = captureTui(ctx);
@@ -105,6 +111,7 @@ export default function bodyRender(pi: ExtensionAPI): void {
 				onCopyError: () => ui?.notify("pi-body-render: clipboard unavailable", "error"),
 				requestRender: () => tui?.requestRender(),
 			}))) return;
+			applyValues();
 			setHostDirectory(Host.getAgentDir?.());
 			configureTextFonts();
 			// Regular terminals own selection: no reliable mapping from copied image cells to source.
@@ -116,7 +123,15 @@ export default function bodyRender(pi: ExtensionAPI): void {
 			refresh();
 		} catch { body.stop("host adapter unavailable"); }
 	}
-	function report(ctx: ExtensionContext): string {
+	// Project only after acquiring the body lease. Inactive/duplicate instances must not
+	// change another owner's switches. refresh() advances the cache generation even
+	// for a source-only change; RichMarkdown rebuilds buttons/geometry at the new width.
+	function applyValues(): void {
+		state.lineNumbers = prefs.value("code.lineNumbers")!;
+		state.math = prefs.value("math.mode")!;
+		state.mermaid = prefs.value("mermaid.fallback")!;
+	}
+	function report(ctx: ExtensionContext, detailed = false): string {
 		const reg = registrations(pi), attached = body.attached();
 		let theme = "Unknown", terminal = "Unknown";
 		try { theme = ctx.ui.theme?.name || "Unknown"; } catch {}
@@ -133,18 +148,24 @@ export default function bodyRender(pi: ExtensionAPI): void {
 			`fork commands: ${reg.count ?? "Unknown"} | other fork lease: ${body.duplicate ?? "Unknown"}`,
 			`theme: ${theme} | terminal: ${terminal}`,
 			`images: ${visuals.ready() ? visuals.mode + " (adapter; physical display Not verified)" : visuals.note === "installed" ? "displaced; Unicode" : visuals.note}`,
-			"config: built-in defaults" + (state.lineNumbers || !state.mermaid || state.math !== "streaming" ? " + memory overrides" : "") + "; no JSON",
-			`lines: ${state.lineNumbers} | math: ${state.math} (MathJax ${mathjaxReady() ? "ready" : "Not verified"}) | mermaid: ${state.mermaid}`,
+			...(detailed ? prefs.lines() : [`config: v1 ${prefs.health} | lines: ${prefs.value("code.lineNumbers") ?? "Not applied"} | math: ${prefs.value("math.mode") ?? "Not applied"} | mermaid fallback enabled: ${prefs.value("mermaid.fallback") ?? "Not applied"}`]),
+			`MathJax: ${mathjaxReady() ? "ready" : "Not verified"}`,
 			`mermaid fallback: ${mermaidEngine().state} (per-block native engine Not verified)`,
 			`block cache: ${cacheStats.hits} hits / ${cacheStats.misses} misses`,
-			"context sanitizer: not registered (display-only entry; see model-isolation.md for tested scope)",
+			"context sanitizer: not registered",
+			"C=A verified in recorded macOS Pi 1.8.0 loopback RPC/fullscreen PTY fixtures only; this session/other hosts Not verified",
 		].join("\n");
 	}
-	pi.on("session_start", (_event, ctx) => {
+	pi.on("session_start", (event, ctx) => {
 		body.stop("new session"); ui = ctx.ui; tui = undefined; styleCache = undefined; session = {};
+		let dir: string | undefined;
+		try { dir = Host.getAgentDir(); } catch { /* no known config authority */ }
+		prefs.start(dir, event?.reason ?? "startup");
 		activate(ctx);
+		if (ctx.mode === "tui" && prefs.health.startsWith("invalid")) ctx.ui.notify("pi-body-render: " + prefs.health + "; see /body-render doctor", "warning");
 	});
-	pi.on("session_shutdown", () => {
+	pi.on("session_shutdown", event => {
+		prefs.end(event?.reason ?? "quit");
 		session = undefined; body.stop("session shutdown"); tui = undefined; ui = undefined; styleCache = undefined;
 	});
 
@@ -153,21 +174,22 @@ export default function bodyRender(pi: ExtensionAPI): void {
 		getArgumentCompletions: prefix => args.filter(a => a.startsWith(prefix.trim())).map(value => ({ value, label: value, description: value })),
 		handler: async (raw, ctx) => {
 			const arg = raw.trim().toLowerCase();
-			if (!arg || arg === "doctor" || arg === "status") { ctx.ui.notify(report(ctx), "info"); return; }
-			if (arg === "off") {
-				const redraw = body.attached(); desired = false; body.stop("disabled by command");
-				if (redraw) refresh();
+			if (arg === "config") { ctx.ui.notify(prefs.lines().join("\n"), "info"); return; }
+			if (!arg || arg === "doctor" || arg === "status") { ctx.ui.notify(report(ctx, arg === "doctor"), "info"); return; }
+			if (!args.includes(arg)) { ctx.ui.notify("Unknown body-render command", "warning"); return; }
+			if (!prefs.usable) { ctx.ui.notify(report(ctx, true), "warning"); return; }
+			switch (arg) {
+				case "on": case "off": prefs.set("enabled", arg === "on"); break;
+				case "lines on": case "lines off": prefs.set("code.lineNumbers", arg === "lines on"); break;
+				case "lines reset": prefs.reset("code.lineNumbers"); break;
+				case "lines": prefs.set("code.lineNumbers", !prefs.value("code.lineNumbers")); break;
+				case "mermaid": prefs.set("mermaid.fallback", !prefs.value("mermaid.fallback")); break;
+				case "math:streaming": case "math:final": case "math:off": prefs.set("math.mode", arg.slice(5) as typeof state.math); break;
+				case "clear-cache":
+					if (body.attached()) { visuals.clearImages(tui); dropCaches(); refresh(); }
+					ctx.ui.notify(report(ctx), "info"); return;
 			}
-			else if (arg === "on") { desired = true; activate(ctx); }
-			else if (!args.includes(arg)) { ctx.ui.notify("Unknown body-render command", "warning"); return; }
-			else if (!body.attached()) { ctx.ui.notify("pi-body-render inactive; see /body-render doctor", "warning"); return; }
-			else {
-				if (arg === "lines") state.lineNumbers = !state.lineNumbers;
-				if (arg === "mermaid") state.mermaid = !state.mermaid;
-				if (arg === "clear-cache") { visuals.clearImages(tui); dropCaches(); }
-				if (arg.startsWith("math:")) state.math = arg.slice(5) as typeof state.math;
-				refresh();
-			}
+			activate(ctx);
 			ctx.ui.notify(report(ctx), "info");
 		},
 	});

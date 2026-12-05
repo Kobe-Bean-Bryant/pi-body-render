@@ -1,30 +1,61 @@
-# 配置契约（设计，不是 0.6.0 的能力）
+# 正文显示配置 v1
 
-**P0 现状：没有偏好 JSON 或 Schema。** Fork 的 `/body-render lines` 与原版一样只翻转内存，默认仍为 `false`。`status/doctor` 报告有效显示状态；`off` 释放适配，不承诺改变请求行为。下列 P1 键尚未实现，不能写进 Pi settings、主题或 Zentui 配置期待生效。
+这是 **pi-body-render** 的接口，不是 Pi settings、Theme 或 Zentui 的扩展字段。权威文件：[产品默认值](../src/config/defaults.json) 与 [JSON Schema（Draft 2020-12）](../schemas/body-render.v1.schema.json)。运行时随包读取，校验不联网，不增加运行依赖。
 
-## P1 的文件边界
+## 文件、优先级
 
-| 优先级（后项优先） | 权威位置 | 谁写 |
+| 低 → 高 | 位置 | 含义 |
 |---|---|---|
-| 产品默认值 | 计划 `src/config/defaults.json`、`schemas/body-render.v1.schema.json` | 插件开发者；默认行号将为开 |
-| 跨机偏好 | 计划 `<agent-dir>/body-render.json` | 用户通过现有 chezmoi 工作流维护的普通 JSON；不是 modify 种子 |
-| 设备偏好 | 计划 `<agent-dir>/body-render.local.json` | 本机用户，稀疏覆盖，不入库 |
-| 临时预览 | 当前会话的内存 | 显式交互；新建/恢复/reload 时从 JSON 重建，不落盘 |
+| defaults | 包内 `src/config/defaults.json` | 缺少两个用户文件时直接使用，不复制出新文件 |
+| shared | `<agent-dir>/body-render.json` | 跨设备共享的普通 JSON；插件本身不管理同步或安装声明 |
+| local | `<agent-dir>/body-render.local.json` | 设备专属，不入库；可覆盖**所有**合法显示键，包括行号 |
+| temporary | Pi 进程内存 | 当前会话的命令覆盖，不改写以上文件 |
 
-默认 agent-dir 为 `~/.pi/agent`，Windows 为 `%USERPROFILE%\.pi\agent`；必须尊重 Pi 的目录覆盖，隔离环境不能旁路到真 HOME。不要把 Pi settings 当作插件偏好文件。
+agent-dir 来自 Pi 的 `getAgentDir()`，默认 `~/.pi/agent`（Windows 为 `%USERPROFILE%\.pi\agent`）。只读取这两个确切文件，不读取项目级偏好、不从别的 agent-dir 收回设置。缓存继续在 `<agent-dir>/body-render/cache/{deps,fonts}`。旧版行为环境变量仍只用于既有后端控制，不能覆盖 v1 的四个显示键或绕过宿主检查。
 
-## 最小 v1 意图
+### 实例
 
-- `schemaVersion: 1`；`code.lineNumbers` 为布尔。命令未来可显示“当前值来自哪一层”、临时 on/off/reset、打印建议差异；不提供静默 Save。
-- 表格在 P2 加**逻辑行之间**的线、受限左右留白、内容/均衡列宽及字素安全换行。颜色引用有效的 Pi 前景/背景角色，不往 Pi 主题里加虚构键。可选交替背景默认不强开。
-- Mermaid 保持宿主优先；只在有证据时报告实际引擎。数学/图片/缓存也仅属显示。字段在相应阶段才冻结，不为每个内部常量都开接口。
-- 只合并已知类型的对象；数组如出现则整体替换。缺文件可取产品默认；损坏、未知版本、越界或不合法角色需指出文件和字段。热加载失败保留上次有效配置，冷启动不能安全渲染时让位原生。宽度、主题、配置代次或能力变化应使相关缓存失效。
-- 兼容性优先用可选字段和默认值；破坏性改变升级 schemaVersion。迁移工具只能建议或输出差异；未经许可不写用户文件。运行时校验本地契约，不联网取 Schema，不把运行状态塞进偏好。
+共享，打开行号，公式在消息结束时成像，仅让宿主尝试 Mermaid：
 
-持久化验收不是看某个开关“当下亮了”：要用同一份 JSON 验证全新进程、/new、恢复、reload 和只读文件，检查设置、原始正文及 Copy 数据均未被写坏。
+```json
+{
+  "schemaVersion": 1,
+  "enabled": true,
+  "code": { "lineNumbers": true },
+  "math": { "mode": "final" },
+  "mermaid": { "fallback": false }
+}
+```
 
-## P0 实际命令与路径（不是 JSON）
+本机只关闭行号，其余继承：
 
-入口 `src/pi/body-render.ts` 只注册 `/body-render`。status/doctor 不写盘；on/off 申请或释放正文适配；lines、mermaid、math:streaming/final/off 和 clear-cache 只作用于有效的显示实例。行号仍默认关，P0 没有实现持久化或改变表格布局。
+```json
+{ "schemaVersion": 1, "code": { "lineNumbers": false } }
+```
 
-Pi 入口把 `getAgentDir()` 注入缓存定位器，独立运行可用 Pi 的 `PI_CODING_AGENT_DIR`；没有可确认的绝对路径就不自动创建目录。默认是 `<agent-dir>/body-render/cache/{deps,fonts}`，可显式设置 Fork 的绝对路径 `PI_BODY_RENDER_DEPS_DIR`、`PI_BODY_RENDER_FONTS_DIR`，**不继承原版的目录覆盖**。显示后端开关 IMAGES、PLACEHOLDERS、TEX、TEX_PACKAGES、MERMAID_INSTALL、FONT_DOWNLOAD 优先读 `PI_BODY_RENDER_*`，未设才读原版同名后缀的环境变量；没有改原版的首次下载/回退顺序。临时 TeX 前缀也已区分。Fork 不写原版的 debug 日志；诊断只输出状态，不输出消息、工具参数、选区内容或原始异常文本。
+| 显示键 | 合法值 | 默认值 |
+|---|---|---|
+| `enabled` | 布尔 | `true`；实际接管还取决于 TUI、版本能力和所有权 |
+| `code.lineNumbers` | 布尔 | **`true`**；只进入显示边栏，Copy 绑定原始代码 |
+| `math.mode` | `"streaming" / "final" / "off"` | `"streaming"`；控制公式成像时机，不修改数学源码 |
+| `mermaid.fallback` | 布尔 | `true`，允许既有插件分支处理宿主转换后剩下的围栏。不是原生引擎选择器，不覆盖 Pi 的原生配色或强制出图；不改变既有下载策略 |
+
+每个存在的文件都必须有数值 `schemaVersion: 1`；其余键都可省略，可只有版本。不做字符串/布尔转换，不将 null 当“忽略”。对象逐叶覆盖，未知字段/版本、数组、错误类型及非法枚举均拒绝。`$schema` 是可选的编辑器提示，不参与合并也不被获取。偏好应是普通文件，每份最多 64 KiB；不通过链接或特殊文件读其他路径。
+
+## 命令与诊断
+
+- `/body-render config`：上次读取的两个路径、各层是否合法/缺失，临时覆盖列表及每个值的来源。不是写盘或隐式重新读取。
+- `/body-render status`：实际正文所有权、精简有效值、终端与模型隔离的已测范围；`doctor` 再列出完整配置来源、具体错误及降级原因。
+- `lines on/off/reset`（前缀均为 `/body-render`）：显式临时覆盖/删除行号覆盖。reset **不是**写回产品默认，而是露出下层有效值。`lines` 仍可切换。`on/off`、`math:streaming|final|off`、`mermaid` 也都是临时偏好；`clear-cache` 不改 JSON。
+- 修改有效偏好会推进渲染代次并重画，不复用旧行号边栏与按钮几何。无论哪一层设为 enabled，都不能越过原版/重复实例互斥、宿主方法检查、图像/选区能力检查或模型隔离边界。
+
+## 何时重新读取、失败会怎样
+
+| 边界 | 持久层 | 临时层 |
+|---|---|---|
+| 冷启动/进程重启 | 重新校验 shared + local，两者都不在则取 defaults | 空；不在进程间传递 |
+| /new、恢复、fork | 重读；用新的有效快照；若文件变坏且本进程同一入口/agent-dir 有上一份有效快照，可保留旧持久值 | 清空，不跨会话带入 |
+| 成功 /reload | 以新快照整体替换，哪怕两份文件未变 | 清空 |
+| 失败 /reload | **整笔拒绝**，不混用“一半新、一半旧”。有上次有效快照则保持原先实际显示；冷启动无有效快照则不挂接 | 失败的 reload 保留上次有效临时值；冷无效时 on 也不能强开 |
+
+Pi 会在 reload/会话替换时重建扩展实例；仅在替换事件做一次性、按包入口与 agent-dir 隔离的内存交接，只传已验证的显示标量/来源，不传消息或原文件。quit/重启不做磁盘恢复。doctor 对无效文件显示其状态，保留旧值时明确标为 **last known good**；修正外部 JSON 后执行 Pi 的 `/reload`。插件不创建、迁移或修复用户 JSON。

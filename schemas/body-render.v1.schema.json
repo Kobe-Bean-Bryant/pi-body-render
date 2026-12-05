@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "pi-body-render display preferences v1",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Optional editor hint only; never fetched by the plugin."
+    },
+    "schemaVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "enabled": {
+      "type": "boolean"
+    },
+    "code": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "lineNumbers": {
+          "type": "boolean"
+        }
+      }
+    },
+    "math": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": [
+            "streaming",
+            "final",
+            "off"
+          ]
+        }
+      }
+    },
+    "mermaid": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "fallback": {
+          "type": "boolean",
+          "description": "Allow the existing fallback renderer to try Mermaid fences left by the host; does not control Pi's native transformer."
+        }
+      }
+    }
+  },
+  "required": [
+    "schemaVersion"
+  ]
+}
