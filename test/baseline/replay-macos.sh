@@ -11,6 +11,15 @@ node=$(node -p 'process.execPath')
 lab=$(mktemp -d /tmp/pi-body-baseline.XXXXXX)
 echo "Private scratch and logs: $lab (outside the working tree)"
 mkdir -p "$lab"/{home,tmp,dev,prod,logs}
+# Optional offline replay: only copy a prior isolated lab's public artifact
+# store, never ~/.npm or its user config and logs.
+offline=false
+if [[ -n ${BASELINE_PUBLIC_CACHE:-} ]]; then
+  seed=$(cd "$BASELINE_PUBLIC_CACHE" && pwd -P)
+  case "$seed" in /private/tmp/pi-body-*/npm-cache) ;; *) echo 'Expected a previous /tmp/pi-body-* lab cache' >&2; exit 2;; esac
+  mkdir -p "$lab/npm-cache"; cp -R "$seed/_cacache" "$lab/npm-cache/"
+  offline=true
+fi
 for d in dev prod; do git -C "$root" archive "$base" | tar -xf - -C "$lab/$d"; done
 # Optional caller-supplied snapshot: copy only the named files. No .npmrc, auth,
 # session, MCP, SSH, or other user data. Do not run hooks from the snapshot.
@@ -26,6 +35,7 @@ lab_run() {
   env -i HOME="$lab/home" TMPDIR="$lab/tmp" PATH="$(dirname "$node"):/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin" LANG=en_US.UTF-8 CI=true \
     PI_CODING_AGENT_DIR="$lab/home/.pi/agent" XDG_CACHE_HOME="$lab/home/.cache" XDG_CONFIG_HOME="$lab/home/.config" \
     npm_config_cache="$lab/npm-cache" npm_config_userconfig="$lab/empty-user.npmrc" npm_config_globalconfig="$lab/empty-global.npmrc" \
+    npm_config_offline="$offline" npm_config_fetch_retries=1 npm_config_fetch_timeout=20000 \
     npm_config_legacy_peer_deps=true npm_config_update_notifier=false npm_config_audit=false npm_config_fund=false \
     GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_TERMINAL_PROMPT=0 \
     /usr/bin/sandbox-exec -D "H=$HOME" -p "$base_policy$policy" "$@"
@@ -48,7 +58,8 @@ step bench lab_run '(deny network*)' npm run bench
 step tarball lab_run '' node tools/verify-pi-tarball.mjs
 cd "$lab/prod"
 step prod-deps lab_run '(deny network*)' npm install --offline --omit=dev --legacy-peer-deps --no-audit --no-fund
-step native-png lab_run '(deny network*)' node -e 'const {Resvg}=require("@resvg/resvg-js");const b=new Resvg("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"4\" height=\"4\"/>").render().asPng();if(b.readUInt32BE(0)!==0x89504e47)process.exit(1);if(["tsx","@earendil-works/pi-tui","@earendil-works/pi-coding-agent","beautiful-mermaid"].some(n=>require("node:fs").existsSync("node_modules/"+n)))process.exit(2)'
+native_probe='const {Resvg}=require("@resvg/resvg-js");const b=new Resvg("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"4\" height=\"4\"/>").render().asPng();if(b.readUInt32BE(0)!==0x89504e47)process.exit(1);if(["tsx","@earendil-works/pi-tui","@earendil-works/pi-coding-agent","beautiful-mermaid"].some(n=>require("node:fs").existsSync("node_modules/"+n)))process.exit(2)'
+step native-png lab_run '(deny network*)' node -e "$native_probe"
 wire=(node "$root/test/baseline/wire.mjs" --pi "$pi" --upstream "$lab/prod")
 step wire lab_run "$loop_policy" "${wire[@]}"
 step mermaid-pty lab_run '(deny network*)' python3 -B "$root/test/baseline/mermaid-pty.py" --pi "$pi" --upstream "$lab/prod"
@@ -59,7 +70,35 @@ if [[ -d $lab/peers ]]; then
   step peer-deps lab_run '' npm ci --ignore-scripts
   step wire-peers lab_run "$loop_policy" "${wire[@]}" --peers "$lab/peers" --visual "$lab/visual"
 fi
+# Opt-in P0 run on a committed tree (or an explicitly reviewed Git tree object).
+if [[ -n ${P0_CANDIDATE_REF:-} ]]; then
+  tree=$(git -C "$root" rev-parse --verify "${P0_CANDIDATE_REF}^{tree}")
+  printf 'P0 candidate tree %s\n' "$tree"
+  for d in fork-dev fork-prod; do
+    mkdir "$lab/$d"; git -C "$root" archive "$tree" | tar -xf - -C "$lab/$d"
+  done
+  cd "$lab/fork-dev"
+  step fork-deps lab_run '(deny network*)' npm ci --offline --ignore-scripts
+  step fork-render lab_run '(deny network*)' npm test
+  step fork-types lab_run '(deny network*)' npm run typecheck
+  step fork-p0 lab_run '(deny network*)' npm run test:p0
+  step fork-installer lab_run '(deny network*)' npm run test:installer
+  step fork-pack lab_run '(deny network*)' npm run check:pack
+  step fork-tarball lab_run '(deny network*)' env npm_config_offline=true node tools/verify-pi-tarball.mjs
+  cd "$lab/fork-prod"
+  step fork-prod-deps lab_run '(deny network*)' npm install --offline --omit=dev --legacy-peer-deps --no-audit --no-fund
+  step fork-native-png lab_run '(deny network*)' node -e "$native_probe"
+  extra=()
+  if [[ -d $lab/peers ]]; then extra=(--peers "$lab/peers" --visual "$lab/visual"); fi
+  common=(--pi "$pi" --upstream "$lab/prod" --candidate "$lab/fork-prod")
+  step ownership lab_run '(deny network*)' python3 -Bu "$lab/fork-dev/test/p0/ownership-pty.py" "${common[@]}" ${extra[@]+"${extra[@]}"}
+  wire_c=(node "$lab/fork-dev/test/baseline/wire.mjs" "${common[@]}")
+  gate=0
+  step wire-C lab_run "$loop_policy" "${wire_c[@]}" || gate=1
+  if [[ -d $lab/peers ]]; then step wire-C-peers lab_run "$loop_policy" "${wire_c[@]}" "${extra[@]}" || gate=1; fi
+  if [[ $gate != 0 ]]; then echo "Release gate FAILED: see wire-C*.log; not a pure-display release" >&2; exit 1; fi
+fi
 # Only our mktemp children; on failure keep them for diagnosis. Raw results stay outside Git.
 cd "$lab"
-rm -rf -- "$lab/dev" "$lab/prod" "$lab/peers" "$lab/visual" "$lab/npm-cache" "$lab/home" "$lab/tmp"
+rm -rf -- "$lab/dev" "$lab/prod" "$lab/peers" "$lab/visual" "$lab/npm-cache" "$lab/home" "$lab/tmp" "$lab/fork-dev" "$lab/fork-prod"
 printf 'Evidence: %s/logs\n' "$lab"

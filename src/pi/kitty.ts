@@ -30,6 +30,8 @@
  *
  * Diacritic table: kitty's rowcolumn-diacritics.txt (via Fadouse/pi-math, MIT).
  */
+import { wrapWriter, type WritableTerminal } from "./compat/frame.ts";
+import { setting } from "./runtime.ts";
 import { getCapabilities, getCellDimensions, getPngDimensions } from "@earendil-works/pi-tui";
 
 const DIACRITIC_CODE_POINTS = [
@@ -76,8 +78,8 @@ const PLACEMENT = 1;
 
 /** Terminals known to implement Unicode placeholders. */
 export function placeholderTerminal(env: NodeJS.ProcessEnv = process.env): boolean {
-	if (env.PI_BETTER_RENDER_PLACEHOLDERS === "1") return true;
-	if (env.PI_BETTER_RENDER_PLACEHOLDERS === "0") return false;
+	if (setting("PLACEHOLDERS", env) === "1") return true;
+	if (setting("PLACEHOLDERS", env) === "0") return false;
 	if (env.TMUX || env.STY) return false;
 	const program = env.TERM_PROGRAM?.toLowerCase() ?? "";
 	const term = env.TERM?.toLowerCase() ?? "";
@@ -92,14 +94,14 @@ export function placeholderTerminal(env: NodeJS.ProcessEnv = process.env): boole
 export type ImageMode = "placeholder" | "direct" | "off";
 
 /**
- * How formula images reach this terminal. PI_BETTER_RENDER_IMAGES forces a
+ * How formula images reach this terminal. PI_BODY_RENDER_IMAGES forces a
  * mode; otherwise pi must report Kitty graphics, and terminals without
  * Unicode placeholders get direct placements.
  */
 export function imageMode(env: NodeJS.ProcessEnv = process.env, kittyGraphics = getCapabilities().images === "kitty"): ImageMode {
-	const forced = env.PI_BETTER_RENDER_IMAGES?.toLowerCase();
+	const forced = setting("IMAGES", env)?.toLowerCase();
 	if (forced === "placeholder" || forced === "direct" || forced === "off") return forced;
-	if (!kittyGraphics || env.PI_BETTER_RENDER_PLACEHOLDERS === "0") return "off";
+	if (!kittyGraphics || setting("PLACEHOLDERS", env) === "0") return "off";
 	if (placeholderTerminal(env)) return "placeholder";
 	return env.TMUX || env.STY ? "off" : "direct";
 }
@@ -305,7 +307,7 @@ function nextDirectPlacement(): number {
  * through. Escape sequences and placeholder cells split across writes are
  * held back until they are complete. Exported for tests.
  */
-export function createDirectRewriter(): (chunk: string) => string {
+export function createDirectRewriter(preserveUnowned = false): (chunk: string) => string {
 	let pending = "";
 	/** Image id of the current truecolor foreground, if any. */
 	let fg: number | undefined;
@@ -369,6 +371,9 @@ export function createDirectRewriter(): (chunk: string) => string {
 				continue;
 			}
 			if (text.startsWith(PLACEHOLDER, i)) {
+				if (preserveUnowned && (fg === undefined || !registry.has(fg))) {
+					flushRun(); out += PLACEHOLDER; i += PLACEHOLDER.length; continue;
+				}
 				// Placeholder + row diacritic + column diacritic (+ an optional id byte we never emit).
 				let j = i + PLACEHOLDER.length;
 				const marks: number[] = [];
@@ -475,41 +480,20 @@ export function sgrForeground(params: string, current: number | undefined): numb
 	return fg;
 }
 
-interface WritableTerminal {
-	write(data: string): void;
-}
-
-/** Wrap pi's terminal writer so images travel with the frames that show them. Returns an uninstaller. */
-export function installFrameHook(terminal: WritableTerminal, mode: ImageMode = imageMode()): () => void {
-	const original = terminal.write;
+/** Install only after capability checks in the host adapter. Standalone tests supply their own terminal. */
+export function installFrameHook(terminal: WritableTerminal, mode: ImageMode = imageMode(), live = () => true): () => void {
 	let carry = "";
-	const rewrite = mode === "direct" ? createDirectRewriter() : undefined;
-	const hook = function (this: unknown, data: string) {
-		let out = data;
-		if (typeof data === "string" && data.length > 0) {
-			try {
-				if (rewrite) {
-					out = rewrite(data);
-				} else {
-					const { insertAt, transmissions } = prepareFrame(data, carry);
-					if (transmissions) out = data.slice(0, insertAt) + transmissions + data.slice(insertAt);
-					// A placeholder's color sequence may straddle two writes.
-					carry = data.slice(-40);
-				}
-			} catch {
-				out = data;
-			}
-		}
-		return original.call(this ?? terminal, out);
-	};
-	terminal.write = hook;
+	const rewrite = mode === "direct" ? createDirectRewriter(true) : undefined;
+	const lease = wrapWriter(terminal, data => {
+		if (rewrite) return rewrite(data);
+		const { insertAt, transmissions } = prepareFrame(data, carry);
+		carry = data.slice(-40);
+		return transmissions ? data.slice(0, insertAt) + transmissions + data.slice(insertAt) : data;
+	}, live);
 	hooked = true;
-	sent.clear(); // unknown terminal state: resend on first sight
+	sent.clear();
 	placed.clear();
-	return () => {
-		if (terminal.write === hook) terminal.write = original;
-		hooked = false;
-	};
+	return () => { lease.release(); hooked = false; };
 }
 
 /**

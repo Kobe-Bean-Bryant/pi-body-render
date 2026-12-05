@@ -7,10 +7,10 @@
  *
  * beautiful-mermaid (~11 MB with elkjs) is not a dependency: sessions without
  * diagrams never download it. The first mermaid block looks for it next to
- * this package, then in the user cache (~/.pi/agent/better-render/deps), and
+ * this package, then in the user cache (<agent-dir>/body-render/cache/deps), and
  * otherwise installs the pinned version there with npm in the background.
  * Blocks show as code meanwhile and turn into diagrams once it has loaded.
- * PI_BETTER_RENDER_MERMAID_INSTALL=0 disables the download.
+ * PI_BODY_RENDER_MERMAID_INSTALL=0 disables the download.
  *
  * beautiful-mermaid lays text out one UTF-16 unit per cell, so wide (CJK)
  * characters would misalign the boxes. Each one is swapped for two 1-column
@@ -20,7 +20,7 @@ import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { homedir } from "node:os";
+import { cacheDirectory, setting } from "./runtime.ts";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { bumpVersion, requestRender, state } from "../core/state.ts";
@@ -45,8 +45,8 @@ export function mermaidEngine(): { state: MermaidEngine; error?: string } {
 }
 
 /** Where downloaded renderer packages live. */
-export function depsDir(env: NodeJS.ProcessEnv = process.env): string {
-	return env.PI_BETTER_RENDER_DEPS_DIR || join(homedir(), ".pi", "agent", "better-render", "deps");
+export function depsDir(env: NodeJS.ProcessEnv = process.env): string | undefined {
+	return cacheDirectory("deps", env);
 }
 
 function setEngine(next: MermaidEngine, error?: string): void {
@@ -106,14 +106,15 @@ async function findOrInstall(): Promise<any> {
 		if (mod) return mod;
 	}
 	const prefix = depsDir();
+	if (!prefix) throw new Error("Pi agent directory unavailable");
 	const cached = await importFrom(join(prefix, "node_modules")).catch(() => undefined);
 	if (cached) return cached;
-	if (process.env.PI_BETTER_RENDER_MERMAID_INSTALL === "0") throw new Error("not installed (download disabled)");
+	if (setting("MERMAID_INSTALL") === "0") throw new Error("not installed (download disabled)");
 	setEngine("installing");
 	await mkdir(prefix, { recursive: true });
 	// Own package.json, so npm never walks up into an enclosing project.
 	if (!existsSync(join(prefix, "package.json"))) {
-		await writeFile(join(prefix, "package.json"), JSON.stringify({ name: "better-render-deps", private: true }, null, 2) + "\n");
+		await writeFile(join(prefix, "package.json"), JSON.stringify({ name: "pi-body-render-deps", private: true }, null, 2) + "\n");
 	}
 	await npmInstall(prefix);
 	const installed = await importFrom(join(prefix, "node_modules"));

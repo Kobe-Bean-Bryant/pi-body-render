@@ -21,7 +21,7 @@
 
 ## 怎么测
 
-- **A** 完全不启用正文插件；**A-repeat** 用独立进程重跑同样本，检查测试本身是否漂移；**B** 只启用基线生产依赖副本的原版入口（校验版本、入口与 sanitizer 指纹）；**C** 将来只启用独立身份的 Fork。用 RPC 的 `get_commands` 和命令实际 sourceInfo 路径确认加载，不接受“插件加载失败但测试通过”。每一臂都有独立进程，绝非仅关美化开关。
+- **A** 完全不启用正文插件；**A-repeat** 用独立进程重跑同样本，检查测试本身是否漂移；**B** 只启用基线生产依赖副本的原版入口（校验版本、入口与 sanitizer 指纹）；**C** 只启用独立身份的 Fork。用 RPC 的 `get_commands` 和命令实际 sourceInfo 路径确认加载，不接受“插件加载失败但测试通过”。每一臂都有独立进程，绝非仅关美化开关。
 - `test/baseline/fixtures.mjs` 生成 v3 合成历史，包括带签名字段的合成 Thinking 和**已闭合的历史工具交换**。不执行那个工具。每个进程的 cwd、会话 ID、样本、模型参数和同伴清单相同；正式用户会话不参与。
 - `mock-transport.mjs` 仅监听 `127.0.0.1` 的临时端口，接收 Anthropic-compatible `POST /v1/messages` 并回放固定 SSE 文本，不代理、不记录请求头、不访问外部 API。临时 models.json 只有测试端点定义与无效于任何真实服务的占位值；进程在发 prompt 前验证已选 provider/model。不可将这些设置复制到正式配置。
 - `wire.mjs` 的 oracle **不调用**原版 sanitizer：先取得 A 的完整请求。对 B 的“普通”用例要求逐字段相等；对 B 的“带标记”用例仅对五处已知合成值作精确替换，要求五处都抵达传输层，其余**整个 JSON 对象**严格相等。工具列表、系统内容等都没有被剔除。对 C，两种用例均要求与 A 相等，不继承 B 的例外。
@@ -33,7 +33,7 @@
 ```sh
 node test/baseline/wire.mjs --pi "$PI_BIN" --upstream "$PRISTINE_PROD"
 # 同伴可加 --peers "$ISOLATED_NPM_DIR" --visual "$ISOLATED_VISUAL_DIR"
-# P0 之后才可加 --candidate "$CANDIDATE_ROOT"；不能传生产 npm 安装目录。
+# P0 候选可加 --candidate "$CANDIDATE_ROOT"；不能传生产 npm 安装目录。
 ```
 
 没有 `--candidate` 会明确报告 **C NOT RUN**。C 需要有不同的包名 `pi-body-render`、独立入口和可确认来源的 `/body-render` 命令；不满足则失败，不会作为“纯显示合格”跳过。
@@ -43,3 +43,21 @@ node test/baseline/wire.mjs --pi "$PI_BIN" --upstream "$PRISTINE_PROD"
 这里比较的是所选协议的**解析后请求 JSON**，不是全部供应商、底层 HTTP 字节顺序、认证头或服务器缓存。RPC 不等于完整交互 TUI；配套 PTY 只验证了宿主 Mermaid/正文转换链，不是“公式画出来再复制后继续一整轮对话”的证明。未实测真实系统剪贴板、图形终端下的 Kitty 放置和 Windows。没有使用真实账号来补齐这些测试。
 
 P5 应扩大中断/流式、会话切换、主动粘贴、变宽、失败退化、加载/卸载顺序、终端与协议组合覆盖。若只能依赖请求清洗才能避免渲染数据泄漏，应先禁用不安全的显示路径或不发布，而不是在模型请求里“修复显示”。未经回归与人工授权不得修改清洗逻辑；最终纯显示候选应不注册请求/上下文修改钩子、不注册模型工具、不注入消息。
+
+## P0 实跑：C 已加入，发布门槛仍失败
+
+在 macOS arm64 的 Pi 1.8.0 跑同一 `wire.mjs`。C 通过独立包名、命令和实际加载路径确认身份。核心 + Codemode、以及四个同伴 + Codemode 两个环境，各自都完成 A、重复 A、B 和 C 的两类输入。在严格断言之前仅增加**观察值**：比较完整 C、B JSON 并报告已经通过的合成日记检查。**没有更换 C=A 的 oracle，也没有跳过 dirty 用例。**
+
+| C 用例 | 比较结果（两种环境一致） | 退出 |
+|---|---|---|
+| ordinary | 完整 JSON：C=A=B，合成历史和新条目检查通过 | 此用例通过 |
+| artifacts | 完整 JSON：C=B，合成日记等于 A；**C≠A**，第一个差异 `$.messages.0.content` | 两次严格套件均返回 1 |
+
+复验证据（截取，非模拟的理想输出）：
+
+```text
+OBSERVE C artifacts: full JSON equals B=true; journal equals A; strict gate below compares C to A
+Error: C wire oracle: first difference at $.messages.0.content
+```
+
+在这批消息、协议和工具组合中**未观察到超出 B 的新增请求差异**。B 被独立 oracle 验证只清除上述五处标记，C 的 JSON 与 B 一致；两者都不能被称为无条件纯显示。P0 没有改 `sanitizeMessages`，卸载正文适配也不会关闭继承的 context 处理。下一步仍是 P5 证明显示产物在复制、真实图像、恢复等路径不会进入原消息；若隔离证据不足，退化有问题的显示路径或不发布，不在请求里补救。

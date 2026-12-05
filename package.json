@@ -1,7 +1,7 @@
 {
-  "name": "pi-better-render",
-  "version": "0.6.0",
-  "description": "Streaming-first rich Markdown, code and math rendering for the pi TUI, with formula images in Kitty graphics terminals (display only; never touches the LLM context).",
+  "name": "pi-body-render",
+  "version": "0.1.0-p0.0",
+  "description": "Assistant-body renderer for Pi, derived from pi-better-render. P0 compatibility preview.",
   "keywords": [
     "pi-package",
     "pi",
@@ -13,18 +13,9 @@
     "ghostty",
     "wezterm"
   ],
-  "author": "Jiefeng Zhou",
   "license": "MIT",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/JeffeyChou/pi-better-render.git"
-  },
-  "homepage": "https://github.com/JeffeyChou/pi-better-render#readme",
-  "bugs": {
-    "url": "https://github.com/JeffeyChou/pi-better-render/issues"
-  },
   "type": "module",
-  "main": "./src/pi/index.ts",
+  "main": "./src/pi/body-render.ts",
   "files": [
     "src/core",
     "src/pi",
@@ -34,10 +25,11 @@
   ],
   "pi": {
     "extensions": [
-      "./src/pi/index.ts"
+      "./src/pi/body-render.ts"
     ],
-    "video": "https://cdn.jsdelivr.net/gh/JeffeyChou/pi-better-render@main/assets/demo.mp4",
-    "image": "https://cdn.jsdelivr.net/gh/JeffeyChou/pi-better-render@main/assets/demo.gif"
+    "skills": [],
+    "prompts": [],
+    "themes": []
   },
   "engines": {
     "node": ">=20"
@@ -46,6 +38,7 @@
     "build": "node tools/bundle-mathjax.mjs && node tools/build-claude.mjs",
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test test/*.test.ts",
+    "test:p0": "node --import tsx --test test/p0/*.test.ts",
     "test:claude": "claude plugin validate . && claude plugin test plugins/claude",
     "test:installer": "npm --prefix packages/better-render test",
     "check:pack": "node tools/check-pack.mjs",
@@ -78,7 +71,8 @@
   "overrides": {
     "mhchemparser": "4.2.1"
   },
-  "publishConfig": {
-    "access": "public"
-  }
+  "private": true,
+  "contributors": [
+    "Jiefeng Zhou (upstream pi-better-render)"
+  ]
 }

@@ -1,6 +1,6 @@
 # 配置契约（设计，不是 0.6.0 的能力）
 
-**当前状态：本阶段没有实现新 JSON、Schema 或命令。** 原版 `src/core/state.ts` 初始化 `lineNumbers: false`；`/better-render lines` 只翻转模块内存。不能把下列规划键放进 Pi settings、主题或 Zentui 配置期待生效。
+**P0 现状：没有偏好 JSON 或 Schema。** Fork 的 `/body-render lines` 与原版一样只翻转内存，默认仍为 `false`。`status/doctor` 报告有效显示状态；`off` 释放适配，不承诺改变请求行为。下列 P1 键尚未实现，不能写进 Pi settings、主题或 Zentui 配置期待生效。
 
 ## P1 的文件边界
 
@@ -22,3 +22,9 @@
 - 兼容性优先用可选字段和默认值；破坏性改变升级 schemaVersion。迁移工具只能建议或输出差异；未经许可不写用户文件。运行时校验本地契约，不联网取 Schema，不把运行状态塞进偏好。
 
 持久化验收不是看某个开关“当下亮了”：要用同一份 JSON 验证全新进程、/new、恢复、reload 和只读文件，检查设置、原始正文及 Copy 数据均未被写坏。
+
+## P0 实际命令与路径（不是 JSON）
+
+入口 `src/pi/body-render.ts` 只注册 `/body-render`。status/doctor 不写盘；on/off 申请或释放正文适配；lines、mermaid、math:streaming/final/off 和 clear-cache 只作用于有效的显示实例。行号仍默认关，P0 没有实现持久化或改变表格布局。
+
+Pi 入口把 `getAgentDir()` 注入缓存定位器，独立运行可用 Pi 的 `PI_CODING_AGENT_DIR`；没有可确认的绝对路径就不自动创建目录。默认是 `<agent-dir>/body-render/cache/{deps,fonts}`，可显式设置 Fork 的绝对路径 `PI_BODY_RENDER_DEPS_DIR`、`PI_BODY_RENDER_FONTS_DIR`，**不继承原版的目录覆盖**。显示后端开关 IMAGES、PLACEHOLDERS、TEX、TEX_PACKAGES、MERMAID_INSTALL、FONT_DOWNLOAD 优先读 `PI_BODY_RENDER_*`，未设才读原版同名后缀的环境变量；没有改原版的首次下载/回退顺序。临时 TeX 前缀也已区分。Fork 不写原版的 debug 日志；诊断只输出状态，不输出消息、工具参数、选区内容或原始异常文本。

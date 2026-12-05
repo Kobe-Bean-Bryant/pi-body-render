@@ -1,7 +1,7 @@
 /**
  * Check what each npm package would publish (`npm pack --dry-run --json`):
  *
- *   pi-better-render  the pi adapter, the shared core and the vendored MathJax;
+ *   pi-body-render    the pi adapter, the shared core and the vendored MathJax;
  *                     no Claude Code plugin, no installer, no tests or tools
  *   better-render     the installer alone (bin + src), with no dependencies
  *
@@ -24,7 +24,7 @@ function packList(dir) {
 	return { info, files: info.files.map((f) => f.path) };
 }
 
-// pi-better-render
+// Fork Pi package (the retained legacy installer below still targets upstream).
 {
 	const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
 	const { info, files } = packList(root);
@@ -54,7 +54,7 @@ function packList(dir) {
 			}
 		}
 	}
-	console.log(`pi-better-render ${info.version}: ${files.length} files, ${(info.size / 1024 / 1024).toFixed(2)} MB packed`);
+	console.log(`${info.name} ${info.version}: ${files.length} files, ${(info.size / 1024 / 1024).toFixed(2)} MB packed`);
 }
 
 // better-render (installer)

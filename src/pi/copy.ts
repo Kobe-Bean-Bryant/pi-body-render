@@ -12,7 +12,8 @@
  * In regular mode the terminal copies the cells itself; an extension cannot
  * change what it puts on the clipboard.
  */
-import { sliceByColumn, stripTerminalSequences } from "@earendil-works/pi-tui";
+import { installSelectionHook, type SelectionHost } from "./compat/selection.ts";
+export type { SelectionHost } from "./compat/selection.ts";
 import { diacriticIndex, escapeEnd, PLACEHOLDER, sgrForeground } from "./kitty.ts";
 
 interface FormulaSource {
@@ -153,82 +154,15 @@ export function selectionWithFormulas(lines: string[]): string {
 	return out.join("\n");
 }
 
-interface SelectionPoint {
-	row: number;
-	col: number;
-	scrollView?: unknown;
-}
-
-interface LayoutBox {
-	scrollView?: unknown;
-	scrollContentLines?: string[];
-	children?: LayoutBox[];
-}
-
-/** The parts of pi-tui's fullscreen TUI (TuiAltScreen) that copying a selection uses. */
-export interface SelectionHost {
-	getActiveSelectionText(): string | undefined;
-	getSelectionBounds?(): { start: SelectionPoint; end: SelectionPoint } | undefined;
-	getSelectionColumns?(line: string, row: number, selection: { start: SelectionPoint; end: SelectionPoint }): { start: number; end: number };
-	previousScreen?: string[];
-	currentLayout?: { root?: LayoutBox };
-}
-
-function findScrollBox(box: LayoutBox | undefined, scrollView: unknown): LayoutBox | undefined {
-	if (!box) return undefined;
-	if (box.scrollView === scrollView) return box;
-	for (const child of box.children ?? []) {
-		const match = findScrollBox(child, scrollView);
-		if (match) return match;
-	}
-	return undefined;
-}
-
-/**
- * The active selection with formulas as Markdown, read the way pi-tui reads
- * it. Undefined when that is not possible, or when the plain text would not
- * match pi's own (a pi version that selects differently): the caller then
- * keeps pi's text.
- */
-export function selectionTextWithFormulas(host: SelectionHost, piText: string): string | undefined {
-	const selection = host.getSelectionBounds?.();
-	if (!selection || typeof host.getSelectionColumns !== "function") return undefined;
-	const sourceLines = selection.start.scrollView
-		? findScrollBox(host.currentLayout?.root, selection.start.scrollView)?.scrollContentLines
-		: host.previousScreen;
-	if (!Array.isArray(sourceLines)) return undefined;
-	const lines: string[] = [];
-	for (let row = selection.start.row; row <= selection.end.row; row++) {
-		const line = sourceLines[row] ?? "";
-		const columns = host.getSelectionColumns(line, row, selection);
-		lines.push(sliceByColumn(line, columns.start, Math.max(0, columns.end - columns.start), true));
-	}
-	if (lines.map((line) => stripTerminalSequences(line).trimEnd()).join("\n") !== piText) return undefined;
-	const text = selectionWithFormulas(lines);
-	return text.length > 0 ? text : undefined;
-}
-
-/**
- * Make pi's fullscreen selection copy formulas as Markdown. Selections
- * without formula images are left to pi untouched. Returns an uninstaller.
- */
-export function installCopyHook(host: SelectionHost | undefined): () => void {
-	if (!host || typeof host.getActiveSelectionText !== "function") return () => {};
-	const own = Object.prototype.hasOwnProperty.call(host, "getActiveSelectionText");
-	const original = host.getActiveSelectionText;
-	const hooked = function (this: SelectionHost): string | undefined {
-		const text = original.call(this);
-		if (!text || !text.includes(PLACEHOLDER)) return text;
-		try {
-			return selectionTextWithFormulas(this, text) ?? text;
-		} catch {
-			return text;
+/** Unknown/mixed graphical selections belong to the host, including its whitespace. */
+export function installCopyHook(host: SelectionHost | undefined, live = () => true): () => void {
+	return installSelectionHook(host, PLACEHOLDER, lines => {
+		let known = false;
+		for (const line of lines) for (const part of splitLine(line)) {
+			if (typeof part === "string") { if (part.includes(PLACEHOLDER)) return undefined; }
+			else if (!sources.has(part.id)) return undefined;
+			else known = true;
 		}
-	};
-	host.getActiveSelectionText = hooked;
-	return () => {
-		if (host.getActiveSelectionText !== hooked) return;
-		if (own) host.getActiveSelectionText = original;
-		else delete (host as Partial<SelectionHost>).getActiveSelectionText;
-	};
+		return known ? selectionWithFormulas(lines) : undefined;
+	}, live);
 }

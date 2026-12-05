@@ -5,10 +5,10 @@
  * A system font is preferred. When a formula needs a script no system font
  * covers (typically a Linux server or container without Noto CJK), Noto Sans
  * SC (Han, kana) or KR (Hangul) is downloaded once into
- * ~/.pi/agent/better-render/fonts, pinned by SHA-256. Until it arrives the
+ * <agent-dir>/body-render/cache/fonts, pinned by SHA-256. Until it arrives the
  * formula uses the Unicode fallback (the terminal draws CJK with its own
  * font); then it re-renders as an image.
- * PI_BETTER_RENDER_FONT_DOWNLOAD=0 disables the download.
+ * PI_BODY_RENDER_FONT_DOWNLOAD=0 disables the download.
  *
  * Loading every system font costs ~100 ms per image; a few files cost ~10 ms,
  * so only the fonts a formula needs are passed to resvg.
@@ -16,7 +16,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, statSync } from "node:fs";
 import { mkdir, rename, writeFile } from "node:fs/promises";
-import { homedir } from "node:os";
+import { cacheDirectory, setting } from "./runtime.ts";
 import { basename, join } from "node:path";
 import { bumpVersion, requestRender } from "../core/state.ts";
 
@@ -91,7 +91,7 @@ interface Config {
 	system: Record<Script, string[]>;
 	generic: string[];
 	downloads: Record<Script, FontSpec>;
-	dir: string;
+	dir: string | undefined;
 	allowDownload: boolean;
 	fetch: Fetch;
 }
@@ -101,8 +101,8 @@ function defaultConfig(): Config {
 		system: SYSTEM_FONTS,
 		generic: GENERIC_FONTS,
 		downloads: DOWNLOADS,
-		dir: process.env.PI_BETTER_RENDER_FONTS_DIR || join(homedir(), ".pi", "agent", "better-render", "fonts"),
-		allowDownload: process.env.PI_BETTER_RENDER_FONT_DOWNLOAD !== "0",
+		dir: cacheDirectory("fonts"),
+		allowDownload: setting("FONT_DOWNLOAD") !== "0",
 		fetch: (url, init) => fetch(url, init),
 	};
 }
@@ -126,6 +126,7 @@ export function scriptsIn(text: string): Script[] {
 
 function downloadedPath(script: Script): string | undefined {
 	const spec = config.downloads[script];
+	if (!config.dir) return undefined;
 	const path = join(config.dir, spec.file);
 	try {
 		return statSync(path).size === spec.bytes ? path : undefined;
@@ -142,13 +143,15 @@ function fontFor(script: Script): string | undefined {
 
 async function download(script: Script): Promise<void> {
 	const spec = config.downloads[script];
+	const dir = config.dir;
+	if (!dir) throw new Error("Pi agent directory unavailable");
 	const response = await config.fetch(spec.url, { signal: AbortSignal.timeout(180_000) });
 	if (!response.ok) throw new Error(`HTTP ${response.status}`);
 	const data = Buffer.from(await response.arrayBuffer());
 	const hash = createHash("sha256").update(data).digest("hex");
 	if (hash !== spec.sha256 || data.length !== spec.bytes) throw new Error(`${spec.file}: checksum mismatch`);
-	await mkdir(config.dir, { recursive: true });
-	const target = join(config.dir, spec.file);
+	await mkdir(dir, { recursive: true });
+	const target = join(dir, spec.file);
 	const partial = `${target}.${process.pid}.part`;
 	await writeFile(partial, data);
 	await rename(partial, target);
@@ -185,7 +188,7 @@ export function textFontOptions(svg: string): { loadSystemFonts: boolean; fontFi
 			files.push(file);
 			continue;
 		}
-		if (!config.allowDownload || downloads.get(script) instanceof Error) continue;
+		if (!config.dir || !config.allowDownload || downloads.get(script) instanceof Error) continue;
 		startDownload(script);
 		pending.push(config.downloads[script].file);
 	}
@@ -195,7 +198,7 @@ export function textFontOptions(svg: string): { loadSystemFonts: boolean; fontFi
 	return files.length > 0 ? { loadSystemFonts: false, fontFiles: files } : { loadSystemFonts: true };
 }
 
-/** One line per script for /better-render status. */
+/** One line per script for /body-render status. */
 export function textFontStatus(): string {
 	return (Object.keys(SCRIPTS) as Script[])
 		.map((script) => {

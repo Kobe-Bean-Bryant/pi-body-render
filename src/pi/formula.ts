@@ -130,9 +130,9 @@ function fallbackToTex(
 	}
 }
 
-export function createMathRenderer(getColor: () => string): MathRenderer {
+export function createMathRenderer(getColor: () => string, frameReady = () => true): MathRenderer {
 	const active = (streaming: boolean) =>
-		state.math !== "off" && !(state.math === "final" && streaming) && mathjaxReady() && imagesAvailable();
+		frameReady() && state.math !== "off" && !(state.math === "final" && streaming) && mathjaxReady() && imagesAvailable();
 
 	const place = (tex: string, display: boolean, maxColumns: number, maxRows: number): Placed | undefined => {
 		const color = getColor();
@@ -164,7 +164,7 @@ export function createMathRenderer(getColor: () => string): MathRenderer {
 
 	return {
 		get key() {
-			return `${state.math}|${mathjaxReady() ? 1 : 0}|${imageMode()}|${getColor()}|${getCellDimensions().widthPx}x${getCellDimensions().heightPx}`;
+			return `${frameReady() ? 1 : 0}|${state.math}|${mathjaxReady() ? 1 : 0}|${imageMode()}|${getColor()}|${getCellDimensions().widthPx}x${getCellDimensions().heightPx}`;
 		},
 		inline(tex, _display, streaming, source) {
 			if (!active(streaming)) return undefined;

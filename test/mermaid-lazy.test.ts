@@ -31,7 +31,9 @@ test("mermaid is loaded on first sight and the block re-renders when it arrives"
 	setRenderRequester(undefined);
 });
 
-test("depsDir honours PI_BETTER_RENDER_DEPS_DIR", () => {
-	assert.equal(depsDir({ PI_BETTER_RENDER_DEPS_DIR: "/x/deps" }), "/x/deps");
-	assert.match(depsDir({}), /\.pi[\\/]agent[\\/]better-render[\\/]deps$/);
+test("depsDir uses the fork override or Pi agent directory, never the upstream cache", () => {
+	const root = process.cwd();
+	assert.equal(depsDir({ PI_BODY_RENDER_DEPS_DIR: root }), root);
+	assert.match(depsDir({ PI_CODING_AGENT_DIR: root, PI_BETTER_RENDER_DEPS_DIR: root })!, /body-render[\\/]cache[\\/]deps$/);
+	assert.equal(depsDir({}), undefined);
 });

@@ -173,7 +173,7 @@ function compare(got, want, msg) {
 }
 let mock;
 try {
-  mock = await mockTransport(); const controls = new Map(), journals = new Map();
+  mock = await mockTransport(); const controls = new Map(), journals = new Map(), upstream = new Map();
   for (const [group, entry] of groups) for (const dirty of [false, true]) {
     const f = fixture(work, dirty); prepare(mock.baseUrl, f); const before = mock.requests.length;
     const journal = await runPi(group, entry, f);
@@ -183,6 +183,8 @@ try {
     assert(body.tools?.length && body.system && body.model === model, 'incomplete provider payload');
     assert(wire.includes(JSON.stringify(sample).slice(1, -1)), 'ordinary Markdown not transported');
     for (const key of ['toolArgs', 'toolResult']) assert(wire.includes(JSON.stringify(value(key, dirty)).slice(1, -1)), key + ' changed');
+    if (group === 'B') upstream.set(dirty, body);
+    if (group === 'C') console.log(`OBSERVE C ${dirty ? 'artifacts' : 'ordinary'}: full JSON equals B=${isDeepStrictEqual(body, upstream.get(dirty))}; journal equals A; strict gate below compares C to A`);
     if (group === 'A') controls.set(dirty, body);
     else compare(body, group === 'B' && dirty ? expectedB(controls.get(dirty)) : controls.get(dirty), `${group} wire oracle`);
     console.log(`PASS ${group} ${dirty ? 'artifacts' : 'ordinary'}: raw + persisted history intact, 1 loopback payload, ${body.tools.length} tools`);

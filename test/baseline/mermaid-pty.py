@@ -11,11 +11,18 @@ import tempfile
 import time
 
 
-def frame(root, pi, entry, mode):
-    import fcntl
-    import pty
-    import termios
+def install_theme(snapshot, agent):
+    """Install only the supplied test theme in the temporary agent directory."""
+    data = (snapshot / 'theme.json').read_bytes()
+    name = json.loads(data).get('name')
+    if not isinstance(name, str) or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_-]{0,79}', name):
+        raise ValueError('Expected a portable theme name in theme.json')
+    (agent / 'themes').mkdir(exist_ok=True)
+    (agent / 'themes' / (name + '.json')).write_bytes(data)
+    return name
 
+
+def prepare(root, mode):
     home, work, tmp = root / 'home', root / 'work', root / 'tmp'
     agent = home / '.pi/agent'
     for path in (agent, work, tmp):
@@ -40,6 +47,15 @@ def frame(root, pi, entry, mode):
            'XDG_CACHE_HOME': str(home / '.cache'), 'XDG_CONFIG_HOME': str(home / '.config'), 'LANG': 'en_US.UTF-8',
            'TERM': 'xterm-256color', 'COLORTERM': 'truecolor', 'PI_BETTER_RENDER_MERMAID_INSTALL': '0',
            'PI_BETTER_RENDER_FONT_DOWNLOAD': '0', 'PI_BETTER_RENDER_TEX': 'off'}
+    return agent, work, session, env
+
+
+def frame(root, pi, entry, mode):
+    import fcntl
+    import pty
+    import termios
+
+    agent, work, session, env = prepare(root, mode)
     master, slave = pty.openpty()
     fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack('HHHH', 45, 112, 0, 0))
     try:

@@ -2,7 +2,11 @@
 
 Pi 交互界面的**助手普通正文**渲染项目，基于 [pi-better-render](https://github.com/JeffeyChou/pi-better-render) 的完整 Git 历史。保留流式 Markdown、代码、表格和公式的成熟实现；将来由 Pi 自己安装 Git 包，dotfiles 只声明来源及个人偏好。
 
-**状态：本地基线，尚未发布，不要装进日常 Pi。** 当前包名、版本、扩展入口、命令和运行时代码仍是原版 `pi-better-render@0.6.0`。没有 Fork 专属命令、JSON 读取器或默认行号；原版仍有请求前的 Context Hook。不要同时加载这个 checkout 与正式原版。
+**状态：本地 P0 兼容候选，未发布、未部署。** 私有清单 `pi-body-render@0.1.0-p0.0` 只导出 `src/pi/body-render.ts`。正式 Pi 继续用原版；仓库保留的上游 Claude 模块与安装器不是 Fork 的安装入口。源自 Jiefeng Zhou 的原版实现，许可证保持原样。
+
+- 隔离 TUI：`/body-render doctor` 查看宿主、来源和所有权；`status` 同样可读，`on/off` 申请/释放正文适配。保留 `lines`、`mermaid`、`math:streaming|final|off`、`clear-cache`。行号仍默认关闭；开关不写持久文件。
+- 发现原版、重复声明、陌生包装或缺少预期的正文槽位时让位。见 [实际探测与退化](docs/architecture.md)。
+- **模型发布门槛未过。** 原版 context 清洗语义未删：合成普通请求 C=A，带图像标记时 C=B≠A。关闭界面美化也不等于取消该钩子。
 
 | 想了解什么 | 权威位置 |
 |---|---|

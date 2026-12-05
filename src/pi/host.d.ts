@@ -12,6 +12,8 @@ declare module "@earendil-works/pi-coding-agent" {
 		invalidate(): void;
 	}
 
+	export const VERSION: string;
+	export function getAgentDir(): string;
 	export function getMarkdownTheme(): MarkdownTheme;
 	export function copyToClipboard(text: string): Promise<void>;
 
@@ -23,6 +25,7 @@ declare module "@earendil-works/pi-coding-agent" {
 	}
 
 	export interface ExtensionContext {
+		mode?: string;
 		hasUI: boolean;
 		ui: ExtensionUIContext;
 	}
@@ -30,6 +33,7 @@ declare module "@earendil-works/pi-coding-agent" {
 	export interface ExtensionCommandContext extends ExtensionContext {}
 
 	export interface ExtensionAPI {
+		getCommands(): Array<{ name: string; source: string; sourceInfo?: { path: string; source: string; origin: string; scope: string } }>;
 		on(event: string, handler: (event: any, ctx: ExtensionContext) => unknown): () => void;
 		registerCommand(
 			name: string,

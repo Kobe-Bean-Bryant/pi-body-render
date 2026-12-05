@@ -9,6 +9,7 @@
  * removed afterwards.
  */
 import { execFile } from "node:child_process";
+import { setting } from "./runtime.ts";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
@@ -58,7 +59,7 @@ const PREAMBLE = String.raw`\usepackage{amsmath,amssymb,amsfonts}
 \pagestyle{empty}`;
 
 async function withTempDir<T>(fn: (dir: string) => Promise<T>): Promise<T> {
-	const dir = mkdtempSync(join(tmpdir(), "pi-better-render-"));
+	const dir = mkdtempSync(join(tmpdir(), "pi-body-render-"));
 	try {
 		return await fn(dir);
 	} finally {
@@ -112,10 +113,10 @@ ${PREAMBLE}
 
 let detected: TexBackend | null | undefined;
 
-/** Find a TeX toolchain (cached). Set PI_BETTER_RENDER_TEX=off to disable, =tectonic/latex to force. */
+/** Find a TeX toolchain (cached). Set PI_BODY_RENDER_TEX=off to disable, =tectonic/latex to force. */
 export function detectTexBackend(): TexBackend | undefined {
 	if (detected !== undefined) return detected ?? undefined;
-	const pref = process.env.PI_BETTER_RENDER_TEX?.toLowerCase();
+	const pref = setting("TEX")?.toLowerCase();
 	detected = null;
 	if (pref === "off") return undefined;
 	const latex = which("latex");

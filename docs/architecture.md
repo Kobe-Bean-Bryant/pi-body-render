@@ -19,7 +19,13 @@ Pi v1.8.0 的公开 `registerMarkdownTransformer` 可用 `messageTypes: ["assist
 | `kitty.ts:483–511`：包装终端 writer | 仅为已登记、自有图片服务；没有安全所有权则降为 Unicode，不截获或重写其他组件内容 |
 | `copy.ts:215–233`：包装全屏选区 | 仅转换自有公式占位符；未知选区委托原实现。普通拖选不承诺等同于 Copy 按钮 |
 
-当前触点仍在原版位置。`src/pi/compat/` 是 **P0 规划**，不是已实现的抽象。适配要有单一生命周期、所有权标记和诊断：挂接前识别原版/重复实例；失效时保留能工作的原生路径；仅在仍是自己的包装时恢复，不能把后加载插件从链上拆掉。冲突时报告“已让位”，不要谎称一定是原生。尤其要测试 Zentui 可选 Thinking 实验模式会碰同一宿主方法。
+**P0 已实现。** `src/pi/compat/body.ts` 集中正文适配，`method.ts` 集中方法租约，`tui.ts`、`frame.ts`、`selection.ts` 集中 TUI 探针及帧/选区适配。算法与宿主赋值分开。
+
+1. 只在 `ctx.mode === "tui"` 且有 UI 时申请。结合 Pi 命令来源、重复声明、上游只读 marker 和 Fork 独立的 `Symbol.for("pi-body-render/assistant-owner/v1")`。看到原版命令即保守让位，即使它的 session_start 尚未运行。没有可靠来源也不挂接。
+2. 要求目标是声明在宿主 class 上的可写方法（函数源码/描述符探测是兼容启发式，不是安全认证）；用临时合成组件验证文本槽、直接子组件、padding 和原生 transform。真实更新让前任运行恰好一次，只替换同时匹配助手 text 槽和原生 Markdown 实例的直接子组件；从不递归替换 Thinking 等表面。
+3. 替换物保留原生子组件，失去本代租约、构造/渲染/失效失败时，用原组件按**当前宽度**绘制。后加载者接管时旧包装变成透传。off、session_shutdown/reload 只恢复自己仍拥有的描述符，不恢复别人的方法。未知第三方、完全仿冒原方法等不能由检测器绝对证明不存在。
+4. Pi 1.8 的 widget TUI 是动态代理：读同一方法会得到不同闭包，defineProperty/delete 又不转发。因此图片路径先通过标准 `valueOf` 核对真实 receiver/prototype/mode/terminal，租约放在实际实例，持续核对身份。未知 writer、全屏选区、代理或模式切换时保留文字、退 Unicode，不把占位符直接写 stdout。direct 帧和选区只转换自有图片，未知/混合选区委托宿主。
+5. `doctor` 区分挂接、实际绘制过、观察到原版 marker、未知归属及降级原因。它不读取会话、工具参数或认证；不记诊断文件。不把终端协议可用说成物理屏幕已显示。当前已启用的 Zentui 组合通过隔离 PTY，实验 Thinking 等未开启模式未作真机保证。
 
 ## 三方分工
 
